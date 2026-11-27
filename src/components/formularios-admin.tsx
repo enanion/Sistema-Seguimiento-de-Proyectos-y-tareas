@@ -24,6 +24,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { guardarProyecto, nuevaPersona, nuevoCliente } from "@/app/acciones";
 import { ESTADO_PROYECTO_LABEL, ROL_LABEL, type Proyecto, type Rol } from "@/lib/types";
 import type { OpcionPersona } from "@/components/formularios";
+import { MostrarEnlace } from "@/components/enlace-acceso";
 
 function useDialogo(accion: (fd: FormData) => Promise<{ ok?: true; error?: string; id?: string }>, exito: string, despues?: (id?: string) => void) {
   const [abierto, setAbierto] = useState(false);
@@ -97,8 +98,19 @@ export function DialogoNuevaPersona({
   titulo: string;
 }) {
   const u = useId();
-  const d = useDialogo(nuevaPersona, "Persona agregada");
+  const [invitada, setInvitada] = useState<{ nombre: string; enlace: string } | null>(null);
+  const [nombre, setNombre] = useState("");
+  const d = useDialogo(
+    async (fd) => {
+      const r = await nuevaPersona(fd);
+      if (r.enlace) setInvitada({ nombre, enlace: r.enlace });
+      return r;
+    },
+    "Persona agregada",
+  );
   return (
+    <>
+    <MostrarEnlace enlace={invitada?.enlace ?? null} nombre={invitada?.nombre ?? ""} invitacion onClose={() => setInvitada(null)} />
     <Dialog open={d.abierto} onOpenChange={d.setAbierto}>
       <DialogTrigger asChild>
         <Button variant="outline" size="sm">
@@ -110,12 +122,12 @@ export function DialogoNuevaPersona({
           <DialogHeader>
             <DialogTitle>{titulo}</DialogTitle>
             <DialogDescription>
-              Cuando conectemos el inicio de sesión, le va a llegar un email para crear su contraseña.
+              Al guardar, vas a obtener un enlace para mandarle por WhatsApp o email, con el que elige su contraseña.
             </DialogDescription>
           </DialogHeader>
           {clienteId && <input type="hidden" name="clienteId" value={clienteId} />}
           <Campo id={u + "nombre"} label="Nombre y apellido">
-            <Input id={u + "nombre"} name="nombre" required autoFocus />
+            <Input id={u + "nombre"} name="nombre" required autoFocus value={nombre} onChange={(e) => setNombre(e.target.value)} />
           </Campo>
           <Campo id={u + "email"} label="Email">
             <Input id={u + "email"} name="email" type="email" required />
@@ -153,6 +165,7 @@ export function DialogoNuevaPersona({
         </form>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
 

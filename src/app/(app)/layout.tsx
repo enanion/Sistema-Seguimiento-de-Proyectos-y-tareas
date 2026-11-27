@@ -3,11 +3,11 @@ import { SidebarInset, SidebarProvider, SidebarTrigger } from "@/components/ui/s
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
 import { AppSidebar, SidebarCargando } from "@/components/app-sidebar";
-import { getClientesVisibles, getPersonas, getUsuarioActual } from "@/lib/datos";
+import { getClientesVisibles, getPersonas, getUsuarioActual, modoDemo } from "@/lib/datos";
 
 async function SidebarConDatos() {
   const [usuario, clientes] = await Promise.all([getUsuarioActual(), getClientesVisibles()]);
-  return <AppSidebar usuario={usuario} personas={getPersonas()} clientes={clientes} />;
+  return <AppSidebar usuario={usuario} personas={modoDemo() ? getPersonas() : []} clientes={clientes} demo={modoDemo()} />;
 }
 
 function PaginaCargando() {

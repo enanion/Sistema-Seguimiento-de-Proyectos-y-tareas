@@ -113,8 +113,8 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 - [x] Vista **"Mis tareas"** con tabla tipo Excel y exportación a CSV.
 - [x] Reglas de permisos por rol en la app (demo con selector de usuario).
 - [x] Esquema de base de datos con permisos por rol (RLS), probado en PostgreSQL.
-- [ ] Conexión con Supabase: base de datos, inicio de sesión y almacenamiento.
-- [ ] Usuarios reales e invitaciones por email.
+- [x] Conexión con Supabase: datos guardados, inicio de sesión y permisos en la base.
+- [x] Invitaciones con enlace de acceso para compartir por WhatsApp o email (sin depender del envío de emails).
 - [x] Alta de **clientes** y **personas**, y alta y edición de **proyectos** con su **equipo**.
 - [x] Página **Equipo BIORG** para el administrador.
 - [ ] Publicación en Vercel.

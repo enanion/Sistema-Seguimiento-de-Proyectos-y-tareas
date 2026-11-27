@@ -1,19 +1,26 @@
 import "server-only";
 
 // Capa de acceso a datos.
-// Hoy lee y escribe los datos de ejemplo en memoria (se pierden al reiniciar el servidor).
-// Cuando se conecte Supabase, solo cambia el interior de estas funciones: las pantallas no se tocan.
-// Las reglas de visibilidad de acá son las mismas que aplica la base de datos (RLS).
+// - Con Supabase configurado: en cada pedido se cargan, una sola vez, los datos que la persona puede ver
+//   (la base de datos ya los filtra con sus permisos, RLS). Las escrituras van a Supabase (src/lib/escritura.ts).
+// - Sin Supabase (modo demo): se usan los datos de ejemplo en memoria.
+// Las reglas de visibilidad de acá son las mismas que aplica la base de datos, como segunda capa de control.
 
+import { AsyncLocalStorage } from "node:async_hooks";
+import { cache } from "react";
 import { cookies } from "next/headers";
-import * as db from "./datos-ejemplo";
+import { redirect } from "next/navigation";
+import { connection } from "next/server";
+import * as ejemplo from "./datos-ejemplo";
+import { MODO_DEMO } from "./supabase/config";
+import { supabaseUsuario } from "./supabase/servidor";
+import { cargarTablas } from "./supabase/lectura";
 import {
   ROL_LABEL,
   esBiorg,
   type Archivo,
   type Cliente,
   type Comentario,
-  type EstadoTarea,
   type Evento,
   type Issue,
   type Objetivo,
@@ -26,19 +33,73 @@ import {
 
 export const COOKIE_USUARIO_DEMO = "demo_usuario";
 
-// ---------- Usuario actual ----------
+export type Tablas = {
+  personas: Persona[];
+  clientes: Cliente[];
+  proyectos: Proyecto[];
+  objetivos: Objetivo[];
+  tareas: Tarea[];
+  eventos: Evento[];
+  issues: Issue[];
+  archivos: Archivo[];
+  comentarios: Comentario[];
+};
 
+type Contexto = { t: Tablas; u: Persona };
+
+// Dónde vive el contexto del pedido actual:
+// - al dibujar páginas, en la caché de React (una por pedido);
+// - en las acciones del servidor, en un AsyncLocalStorage (ver conDatos).
+const almacenAcciones = new AsyncLocalStorage<Contexto>();
+const enRender = cache(() => ({ ctx: null as Contexto | null }));
+
+function ctx(): Contexto {
+  const c = almacenAcciones.getStore() ?? enRender().ctx;
+  if (!c) throw new Error("Datos no cargados: llamá primero a getUsuarioActual() o usá conDatos().");
+  return c;
+}
+const db = () => ctx().t;
+
+async function cargarContexto(): Promise<Contexto> {
+  // Los datos dependen de quién entra y de la fecha de hoy: siempre se generan al momento del pedido.
+  await connection();
+  if (MODO_DEMO) {
+    const id = (await cookies()).get(COOKIE_USUARIO_DEMO)?.value;
+    const u = ejemplo.personas.find((p) => p.id === id) ?? ejemplo.personas.find((p) => p.id === "p-cons1")!;
+    return { t: ejemplo, u };
+  }
+  const sb = await supabaseUsuario();
+  const { data } = await sb.auth.getUser();
+  if (!data.user) redirect("/login");
+  const t = await cargarTablas(sb);
+  const u = t.personas.find((p) => p.id === data.user.id);
+  if (!u) redirect("/sin-acceso");
+  return { t, u };
+}
+
+const cargarEnRender = cache(cargarContexto);
+
+/** Usuario que está usando la app. En las páginas, además, deja cargados los datos del pedido. */
 export async function getUsuarioActual(): Promise<Persona> {
-  const id = (await cookies()).get(COOKIE_USUARIO_DEMO)?.value;
-  return db.personas.find((p) => p.id === id) ?? db.personas.find((p) => p.id === "p-cons1")!;
+  const enAccion = almacenAcciones.getStore();
+  if (enAccion) return enAccion.u;
+  const c = await cargarEnRender();
+  enRender().ctx = c;
+  return c.u;
+}
+
+/** Para las acciones del servidor: carga los datos y ejecuta la función con ellos disponibles. */
+export async function conDatos<R>(fn: () => Promise<R>): Promise<R> {
+  const c = await cargarContexto();
+  return almacenAcciones.run(c, fn);
 }
 
 export function getPersonas(): Persona[] {
-  return db.personas;
+  return db().personas;
 }
 
 export function getPersona(id: string): Persona | undefined {
-  return db.personas.find((p) => p.id === id);
+  return db().personas.find((p) => p.id === id);
 }
 
 export const nombreDe = (id: string) => getPersona(id)?.nombre ?? "—";
@@ -80,14 +141,14 @@ function verItem(u: Persona, item: { proyectoId: string; visibilidad: Visibilida
 
 export async function getProyectosVisibles(clienteId?: string): Promise<Proyecto[]> {
   const u = await getUsuarioActual();
-  return db.proyectos.filter((p) => puedeVerProyecto(u, p) && (!clienteId || p.clienteId === clienteId));
+  return db().proyectos.filter((p) => puedeVerProyecto(u, p) && (!clienteId || p.clienteId === clienteId));
 }
 
 export async function getClientesVisibles(): Promise<Cliente[]> {
   const ids = new Set((await getProyectosVisibles()).map((p) => p.clienteId));
   const u = await getUsuarioActual();
   if (u.clienteId) ids.add(u.clienteId);
-  return db.clientes.filter((c) => u.rol === "admin" || ids.has(c.id));
+  return db().clientes.filter((c) => u.rol === "admin" || ids.has(c.id));
 }
 
 export async function getCliente(id: string): Promise<Cliente | undefined> {
@@ -95,17 +156,17 @@ export async function getCliente(id: string): Promise<Cliente | undefined> {
 }
 
 export function getClienteSinControl(id: string): Cliente | undefined {
-  return db.clientes.find((c) => c.id === id);
+  return db().clientes.find((c) => c.id === id);
 }
 
 export async function getProyecto(id: string): Promise<Proyecto | undefined> {
   const u = await getUsuarioActual();
-  const p = db.proyectos.find((p) => p.id === id);
+  const p = db().proyectos.find((p) => p.id === id);
   return p && puedeVerProyecto(u, p) ? p : undefined;
 }
 
 export function getProyectoSinControl(id: string): Proyecto | undefined {
-  return db.proyectos.find((p) => p.id === id);
+  return db().proyectos.find((p) => p.id === id);
 }
 
 /** Personas que pueden ser responsables o participantes en un proyecto: su equipo. */
@@ -116,18 +177,18 @@ export function getEquipo(p: Proyecto): Persona[] {
 // ---------- Objetivos y tareas ----------
 
 export function getObjetivos(proyectoId: string): Objetivo[] {
-  return db.objetivos
+  return db().objetivos
     .filter((o) => o.proyectoId === proyectoId)
     .sort((a, b) => a.fechaInicio.localeCompare(b.fechaInicio));
 }
 
 export function getObjetivo(id: string): Objetivo | undefined {
-  return db.objetivos.find((o) => o.id === id);
+  return db().objetivos.find((o) => o.id === id);
 }
 
 /** Tareas visibles para el usuario, filtradas por un campo de origen. */
 export function filtrarTareas(u: Persona, filtro: Partial<Pick<Tarea, "proyectoId" | "objetivoId" | "issueId" | "eventoId">>): Tarea[] {
-  return db.tareas.filter(
+  return db().tareas.filter(
     (t) =>
       verItem(u, t) &&
       Object.entries(filtro).every(([k, v]) => t[k as keyof Tarea] === v),
@@ -135,7 +196,7 @@ export function filtrarTareas(u: Persona, filtro: Partial<Pick<Tarea, "proyectoI
 }
 
 export function getTarea(id: string): Tarea | undefined {
-  return db.tareas.find((t) => t.id === id);
+  return db().tareas.find((t) => t.id === id);
 }
 
 export type TareaConContexto = Tarea & {
@@ -152,7 +213,7 @@ function conContexto(t: Tarea): TareaConContexto {
     : t.issueId
       ? `Issue: ${getIssueSinControl(t.issueId)?.titulo}`
       : t.eventoId
-        ? `${db.eventos.find((e) => e.id === t.eventoId)?.titulo}`
+        ? `${db().eventos.find((e) => e.id === t.eventoId)?.titulo}`
         : "";
   return {
     ...t,
@@ -165,32 +226,36 @@ function conContexto(t: Tarea): TareaConContexto {
 
 export async function getMisTareas(): Promise<TareaConContexto[]> {
   const u = await getUsuarioActual();
-  return db.tareas.filter((t) => t.responsableId === u.id && verItem(u, t)).map(conContexto);
+  return db().tareas.filter((t) => t.responsableId === u.id && verItem(u, t)).map(conContexto);
 }
 
 export async function getTareasVisibles(): Promise<TareaConContexto[]> {
   const u = await getUsuarioActual();
-  return db.tareas.filter((t) => verItem(u, t)).map(conContexto);
+  return db().tareas.filter((t) => verItem(u, t)).map(conContexto);
 }
 
 // ---------- Línea de tiempo ----------
 
 export function getEventos(u: Persona, proyectoId: string): Evento[] {
-  return db.eventos
+  return db().eventos
     .filter((e) => e.proyectoId === proyectoId && verItem(u, e))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+export function getEvento(id: string): Evento | undefined {
+  return db().eventos.find((e) => e.id === id);
 }
 
 // ---------- Issues ----------
 
 export function getIssues(u: Persona, proyectoId?: string): Issue[] {
-  return db.issues
+  return db().issues
     .filter((i) => (!proyectoId || i.proyectoId === proyectoId) && verItem(u, i))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
 
 export function getIssueSinControl(id: string): Issue | undefined {
-  return db.issues.find((i) => i.id === id);
+  return db().issues.find((i) => i.id === id);
 }
 
 export async function getIssue(id: string): Promise<Issue | undefined> {
@@ -208,7 +273,7 @@ export function puedeEditarIssue(u: Persona, i: Issue): boolean {
 // ---------- Archivos ----------
 
 export function getArchivos(u: Persona, filtro: Partial<Pick<Archivo, "proyectoId" | "objetivoId" | "eventoId" | "issueId">>): Archivo[] {
-  return db.archivos
+  return db().archivos
     .filter((a) => verItem(u, a) && Object.entries(filtro).every(([k, v]) => a[k as keyof Archivo] === v))
     .sort((a, b) => b.fecha.localeCompare(a.fecha));
 }
@@ -216,7 +281,7 @@ export function getArchivos(u: Persona, filtro: Partial<Pick<Archivo, "proyectoI
 // ---------- Comentarios ----------
 
 export function getComentarios(u: Persona, entidad: TipoEntidad, entidadId: string): Comentario[] {
-  return db.comentarios
+  return db().comentarios
     .filter((c) => c.entidad === entidad && c.entidadId === entidadId && puedeVerVisibilidad(u, c.visibilidad))
     .sort((a, b) => a.fecha.localeCompare(b.fecha));
 }
@@ -224,73 +289,9 @@ export function getComentarios(u: Persona, entidad: TipoEntidad, entidadId: stri
 /** Proyecto al que pertenece una tarea, issue o evento. */
 export function proyectoDeEntidad(entidad: TipoEntidad, id: string): { proyecto?: Proyecto; visibilidad?: Visibilidad } {
   const item =
-    entidad === "tarea" ? getTarea(id) : entidad === "issue" ? getIssueSinControl(id) : db.eventos.find((e) => e.id === id);
+    entidad === "tarea" ? getTarea(id) : entidad === "issue" ? getIssueSinControl(id) : getEvento(id);
   return { proyecto: item && getProyectoSinControl(item.proyectoId), visibilidad: item?.visibilidad };
 }
-
-// ---------- Escritura (en memoria por ahora) ----------
-
-const nuevoId = (prefijo: string) => `${prefijo}-${crypto.randomUUID().slice(0, 8)}`;
-
-export const escribir = {
-  tarea(datos: Omit<Tarea, "id" | "estado">): Tarea {
-    const t: Tarea = { ...datos, id: nuevoId("t"), estado: "pendiente" };
-    db.tareas.push(t);
-    return t;
-  },
-  estadoTarea(id: string, estado: EstadoTarea) {
-    const t = getTarea(id);
-    if (t) t.estado = estado;
-  },
-  objetivo(datos: Omit<Objetivo, "id">): Objetivo {
-    const o: Objetivo = { ...datos, id: nuevoId("o") };
-    db.objetivos.push(o);
-    return o;
-  },
-  evento(datos: Omit<Evento, "id">): Evento {
-    const e: Evento = { ...datos, id: nuevoId("ev") };
-    db.eventos.push(e);
-    return e;
-  },
-  issue(datos: Omit<Issue, "id">): Issue {
-    const i: Issue = { ...datos, id: nuevoId("i") };
-    db.issues.push(i);
-    return i;
-  },
-  actualizarIssue(id: string, cambios: Partial<Pick<Issue, "definicion" | "porques" | "causaRaiz" | "estado">>) {
-    const i = getIssueSinControl(id);
-    if (i) Object.assign(i, cambios);
-  },
-  archivo(datos: Omit<Archivo, "id">): Archivo {
-    const a: Archivo = { ...datos, id: nuevoId("a") };
-    db.archivos.push(a);
-    return a;
-  },
-  comentario(datos: Omit<Comentario, "id">): Comentario {
-    const c: Comentario = { ...datos, id: nuevoId("cm") };
-    db.comentarios.push(c);
-    return c;
-  },
-  cliente(datos: Omit<Cliente, "id">): Cliente {
-    const c: Cliente = { ...datos, id: nuevoId("c") };
-    db.clientes.push(c);
-    return c;
-  },
-  persona(datos: Omit<Persona, "id">): Persona {
-    const p: Persona = { ...datos, id: nuevoId("p") };
-    db.personas.push(p);
-    return p;
-  },
-  proyecto(datos: Omit<Proyecto, "id">): Proyecto {
-    const p: Proyecto = { ...datos, id: nuevoId("pr") };
-    db.proyectos.push(p);
-    return p;
-  },
-  actualizarProyecto(id: string, cambios: Partial<Omit<Proyecto, "id" | "clienteId">>) {
-    const p = getProyectoSinControl(id);
-    if (p) Object.assign(p, cambios);
-  },
-};
 
 /** Tareas de un proyecto visibles para el usuario actual. */
 export async function getTareasDeProyecto(proyectoId: string): Promise<Tarea[]> {
@@ -299,11 +300,13 @@ export async function getTareasDeProyecto(proyectoId: string): Promise<Tarea[]> 
 
 // ---------- Administración: clientes, personas y proyectos ----------
 
+export const modoDemo = () => MODO_DEMO;
+
 /** Quién puede agregar gente a un cliente: admin, consultor que trabaja con ese cliente, o su directivo. */
 export function puedeGestionarCliente(u: Persona, clienteId: string): boolean {
   if (u.rol === "admin") return true;
   if (u.rol === "directivo") return u.clienteId === clienteId;
-  if (u.rol === "consultor") return db.proyectos.some((p) => p.clienteId === clienteId && puedeVerProyecto(u, p));
+  if (u.rol === "consultor") return db().proyectos.some((p) => p.clienteId === clienteId && puedeVerProyecto(u, p));
   return false;
 }
 
@@ -312,8 +315,9 @@ export function puedeCrearProyecto(u: Persona, clienteId: string): boolean {
   return puedeGestionarCliente(u, clienteId);
 }
 
+/** Ojo: con Supabase solo ve las personas visibles para el usuario; el alta igual lo controla la base (email único). */
 export function emailEnUso(email: string): boolean {
-  return db.personas.some((p) => p.email.toLowerCase() === email.toLowerCase());
+  return db().personas.some((p) => p.email.toLowerCase() === email.toLowerCase());
 }
 
 
@@ -328,7 +332,7 @@ export function opcionPersona(p: Persona): { id: string; nombre: string; detalle
 
 /** Proyectos de cuyo equipo forma parte una persona. */
 export function getProyectosDePersona(personaId: string): Proyecto[] {
-  return db.proyectos.filter((p) => p.participanteIds.includes(personaId));
+  return db().proyectos.filter((p) => p.participanteIds.includes(personaId));
 }
 
 // ---------- Calendario ----------
@@ -355,12 +359,12 @@ export function getItemsCalendario(
 ): ItemCalendario[] {
   const hoy = new Date().toISOString().slice(0, 10);
   const enRango = (f: string) => f >= desde && f <= hasta;
-  const proyectos = db.proyectos.filter((p) => puedeVerProyecto(u, p) && (!filtro.proyectoId || p.id === filtro.proyectoId));
+  const proyectos = db().proyectos.filter((p) => puedeVerProyecto(u, p) && (!filtro.proyectoId || p.id === filtro.proyectoId));
   const ids = new Set(proyectos.map((p) => p.id));
   const nombreProyecto = (id: string) => proyectos.find((p) => p.id === id)?.nombre ?? "";
   const items: ItemCalendario[] = [];
 
-  for (const e of db.eventos) {
+  for (const e of db().eventos) {
     if (!ids.has(e.proyectoId) || !enRango(e.fecha) || !puedeVerVisibilidad(u, e.visibilidad)) continue;
     if (filtro.soloMios && !e.participanteIds.includes(u.id)) continue;
     items.push({
@@ -376,7 +380,7 @@ export function getItemsCalendario(
       visibilidad: e.visibilidad,
     });
   }
-  for (const t of db.tareas) {
+  for (const t of db().tareas) {
     if (!ids.has(t.proyectoId) || !enRango(t.fechaLimite) || !puedeVerVisibilidad(u, t.visibilidad)) continue;
     if (filtro.soloMios && t.responsableId !== u.id) continue;
     items.push({
@@ -392,10 +396,10 @@ export function getItemsCalendario(
       visibilidad: t.visibilidad,
     });
   }
-  for (const o of db.objetivos) {
+  for (const o of db().objetivos) {
     if (!ids.has(o.proyectoId) || !enRango(o.fechaLimite)) continue;
     if (filtro.soloMios && o.responsableId !== u.id) continue;
-    const tareasObj = db.tareas.filter((t) => t.objetivoId === o.id);
+    const tareasObj = db().tareas.filter((t) => t.objetivoId === o.id);
     const completo = tareasObj.length > 0 && tareasObj.every((t) => t.estado === "hecha");
     items.push({
       id: o.id,

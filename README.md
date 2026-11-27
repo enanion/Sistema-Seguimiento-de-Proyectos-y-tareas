@@ -6,7 +6,7 @@ con acceso por persona según su rol. El plan completo está en [`PLAN.md`](PLAN
 
 ## Estado actual (Etapa 1, en curso)
 
-Funciona con **datos de ejemplo** mientras se conecta Supabase:
+Con Supabase configurado, cada persona entra con su usuario y los datos se guardan en la base. Sin configurar, funciona en modo demo con datos de ejemplo:
 
 - **Inicio:** resumen de tus tareas, avance de cada proyecto e issues abiertos.
 - **Calendario:** reuniones, visitas y vencimientos del mes, con filtros.
@@ -32,9 +32,34 @@ Los enlaces de los datos de ejemplo son ficticios y no abren documentos reales.
 - [Next.js 16](https://nextjs.org) + TypeScript
 - [shadcn/ui](https://ui.shadcn.com) para botones, formularios, menús y ventanas
 - [AG Grid Community](https://www.ag-grid.com) para las tablas
-- [Supabase](https://supabase.com) para base de datos y usuarios (próximo paso)
+- [Supabase](https://supabase.com) para base de datos, usuarios y permisos
 - Google Drive para los archivos: la plataforma guarda y ordena los enlaces
 - [Vercel](https://vercel.com) para publicar
+
+## Configuración de Supabase
+
+Sin estas variables la app funciona en **modo demo** (datos de ejemplo en memoria, con selector de usuario).
+
+| Variable | Dónde se obtiene |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase → Project Settings → Data API → Project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Supabase → Project Settings → API Keys → Publishable key (o *anon*) |
+| `SUPABASE_SECRET_KEY` | Supabase → Project Settings → API Keys → Secret key (o *service_role*). **Nunca compartirla.** |
+
+Pasos en Supabase:
+
+1. Correr en el SQL Editor, en orden, los archivos de `supabase/migrations/`.
+2. Authentication → Sign In / Providers: desactivar "Allow new users to sign up" (solo se entra por invitación).
+3. Authentication → URL Configuration: Site URL = la dirección de la app; Redirect URLs = la dirección + `/**`.
+4. Crear el primer usuario en Authentication → Users y darle rol de administrador:
+   ```sql
+   insert into personas (id, nombre, email, rol)
+   select id, 'Nombre y Apellido', email, 'admin' from auth.users where email = 'email@ejemplo.com';
+   ```
+
+**Invitaciones:** al agregar una persona, la app genera un enlace personal (de un solo uso, vence en 24 h)
+para mandarle por WhatsApp o email; con él elige su contraseña. El botón con la llave junto a cada persona
+genera un enlace nuevo (sirve también si olvidó la contraseña).
 
 ## Cómo correrla en una computadora
 
@@ -55,7 +80,10 @@ Después abrir http://localhost:3000.
 | `src/app/acciones.ts` | Acciones del servidor (tareas, objetivos, reuniones, issues, archivos, comentarios) con control de permisos |
 | `src/components/` | Componentes propios (menú lateral, formularios, editor de issues, tabla de tareas) |
 | `src/components/ui/` | Componentes de shadcn/ui |
-| `src/lib/datos.ts` | Acceso a datos y reglas de visibilidad. Es lo único que cambia al conectar Supabase |
+| `src/lib/datos.ts` | Lectura de datos y reglas de visibilidad (Supabase o modo demo) |
+| `src/lib/escritura.ts` | Escrituras (Supabase o modo demo) |
+| `src/lib/supabase/` | Conexión con Supabase |
+| `src/proxy.ts` | Renueva la sesión y manda al login a quien no inició sesión |
 | `src/lib/datos-ejemplo.ts` | Datos de ejemplo (ficticios) |
 | `supabase/migrations/` | Esquema de la base de datos con permisos por rol (Row Level Security) |
 | `public/brand/` | Logo de BIORG |

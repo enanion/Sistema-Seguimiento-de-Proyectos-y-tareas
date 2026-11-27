@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AvatarPersona, Encabezado } from "@/components/comunes";
 import { DialogoNuevaPersona } from "@/components/formularios-admin";
+import { BotonEnlaceAcceso } from "@/components/enlace-acceso";
 import { getPersonas, getProyectosDePersona, getUsuarioActual } from "@/lib/datos";
 import { ROL_LABEL, esBiorg } from "@/lib/types";
 
@@ -42,6 +43,7 @@ export default async function EquipoPage() {
                   <p className="text-xs text-muted-foreground sm:max-w-[45%] sm:text-right">
                     {proyectos.length ? proyectos.join(" · ") : "Sin proyectos asignados"}
                   </p>
+                  <BotonEnlaceAcceso personaId={p.id} nombre={p.nombre} />
                 </li>
               );
             })}

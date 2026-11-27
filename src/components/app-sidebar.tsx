@@ -9,6 +9,8 @@ import {
   Building2Icon,
   CalendarDaysIcon,
   ChevronsUpDownIcon,
+  KeyRoundIcon,
+  LogOutIcon,
   FolderKanbanIcon,
   HomeIcon,
   ListChecksIcon,
@@ -37,6 +39,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cambiarUsuarioDemo } from "@/app/acciones";
+import { cerrarSesion } from "@/app/acciones-sesion";
 import { iniciales } from "@/lib/formato";
 import { ROL_LABEL, type Cliente, type Persona } from "@/lib/types";
 
@@ -53,10 +56,13 @@ export function AppSidebar({
   usuario,
   personas,
   clientes,
+  demo,
 }: {
   usuario: Persona;
   personas: Persona[];
   clientes: Cliente[];
+  /** En modo demo se puede cambiar de usuario; con Supabase se muestra el menú de la cuenta. */
+  demo: boolean;
 }) {
   const pathname = usePathname();
   const nav = usuario.rol === "admin" ? [...NAV, { href: "/equipo", label: "Equipo BIORG", icon: UsersIcon }] : NAV;
@@ -104,7 +110,7 @@ export function AppSidebar({
       </SidebarContent>
 
       <SidebarFooter>
-        <SelectorUsuarioDemo usuario={usuario} personas={personas} />
+        {demo ? <SelectorUsuarioDemo usuario={usuario} personas={personas} /> : <MenuCuenta usuario={usuario} />}
       </SidebarFooter>
       <SidebarRail />
     </Sidebar>
@@ -133,6 +139,46 @@ export function SidebarCargando() {
       <Marca />
       <SidebarContent />
     </Sidebar>
+  );
+}
+
+function MenuCuenta({ usuario }: { usuario: Persona }) {
+  return (
+    <SidebarMenu>
+      <SidebarMenuItem>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
+              <Avatar className="size-8 rounded-lg">
+                <AvatarFallback className="rounded-lg bg-brand-teal text-xs font-semibold text-white">
+                  {iniciales(usuario.nombre)}
+                </AvatarFallback>
+              </Avatar>
+              <span className="grid flex-1 text-left text-sm leading-tight">
+                <span className="truncate font-medium text-white">{usuario.nombre}</span>
+                <span className="truncate text-xs text-sidebar-foreground/70">{ROL_LABEL[usuario.rol]}</span>
+              </span>
+              <ChevronsUpDownIcon className="ml-auto size-4" />
+            </SidebarMenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="start" className="w-64">
+            <DropdownMenuLabel className="font-normal">
+              <span className="block text-sm font-medium">{usuario.nombre}</span>
+              <span className="block truncate text-xs text-muted-foreground">{usuario.email}</span>
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href="/nueva-contrasena">
+                <KeyRoundIcon /> Cambiar contraseña
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => cerrarSesion()}>
+              <LogOutIcon /> Cerrar sesión
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </SidebarMenuItem>
+    </SidebarMenu>
   );
 }
 

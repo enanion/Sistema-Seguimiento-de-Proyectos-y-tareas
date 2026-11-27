@@ -3,6 +3,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { AvatarPersona, Encabezado, Vacio } from "@/components/comunes";
 import { TarjetaProyecto } from "@/components/tarjeta-proyecto";
 import { DialogoNuevaPersona, DialogoProyecto } from "@/components/formularios-admin";
+import { BotonEnlaceAcceso } from "@/components/enlace-acceso";
 import {
   getCliente,
   getPersonas,
@@ -30,6 +31,11 @@ function FilaPersona({ persona, mostrarEmail }: { persona: Persona; mostrarEmail
         </p>
         {mostrarEmail && <p className="truncate text-xs text-muted-foreground">{persona.email}</p>}
       </div>
+      {mostrarEmail && (
+        <div className="ml-auto">
+          <BotonEnlaceAcceso personaId={persona.id} nombre={persona.nombre} />
+        </div>
+      )}
     </li>
   );
 }
