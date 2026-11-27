@@ -26,13 +26,25 @@ Tener un único lugar donde:
 BIORG (consultora)
  └── Cliente (organización)
       ├── Personas y roles
-      ├── Procesos (con responsable)
-      └── Proyectos
-           ├── Documentos del proyecto (PDF, Word, Excel, HTML)
-           └── Objetivos
-                ├── Entregables (archivos)
-                └── Tareas → responsable + fecha + estado
+      └── Proyectos (cada uno con su equipo BIORG + cliente)
+           ├── Objetivos (cada uno con el plazo que necesite)
+           │    ├── Tareas → responsable + fecha + estado
+           │    └── Entregables y archivos
+           ├── Línea de tiempo: reuniones, visitas, entregas, talleres
+           │    └── Acta, participantes, archivos, tareas que surgieron, comentarios
+           ├── Issues (lo que bloquea el avance)
+           │    └── Definición del problema → evidencia → 5 porqués → causa raíz → acciones
+           └── Documentos, clasificados por tipo:
+                material del cliente · trabajo en curso · actas · entregables · evidencia
 ```
+
+**Interno o compartido.** Tareas, reuniones, issues, archivos y comentarios pueden marcarse
+como *Interno* (solo lo ve el equipo BIORG) o *Compartido con el cliente*. Reemplaza los
+grupos y carpetas duplicados (uno interno y otro con el cliente).
+
+**Conversaciones.** El chat del día a día sigue en Google Chat o WhatsApp. En la plataforma
+quedan los comentarios sobre cada tarea, issue o reunión, para que las decisiones queden
+guardadas junto a lo que corresponden.
 
 ## Roles y permisos
 
@@ -83,32 +95,30 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 ### Etapa 1 — La base (primera versión usable)
 
 - [x] Proyecto inicial: Next.js + shadcn/ui + AG Grid + identidad visual BIORG.
-- [x] Pantallas con datos de ejemplo: inicio, mis tareas, proyectos, clientes.
-- [x] **Objetivos** por proyecto → **tareas** con responsable, fecha y estado (crear y tildar).
+- [x] Pantallas con datos de ejemplo: inicio, mis tareas, proyectos, issues, clientes.
+- [x] **Equipo por proyecto** (BIORG + cliente).
+- [x] **Objetivos** con fecha de inicio y límite → **tareas** con responsable, fecha y estado.
+- [x] **Línea de tiempo** del proyecto: reuniones, visitas, entregas, con acta, archivos y tareas.
+- [x] **Issues** con definición del problema (esperado vs. real, dónde, cuándo, cuánto, cómo se
+      detectó), evidencia, 5 porqués, causa raíz y acciones. Avisos si falta evidencia o datos.
+- [x] **Documentos** clasificados por tipo, con estado (borrador / final).
+- [x] **Interno / compartido** en tareas, reuniones, issues, archivos y comentarios.
+- [x] **Comentarios** en issues y reuniones.
 - [x] Vista **"Mis tareas"** con tabla tipo Excel y exportación a CSV.
-- [x] Tablero de **avance por proyecto**.
 - [x] Reglas de permisos por rol en la app (demo con selector de usuario).
 - [x] Esquema de base de datos con permisos por rol (RLS), probado en PostgreSQL.
 - [ ] Conexión con Supabase: base de datos, inicio de sesión y almacenamiento.
 - [ ] Usuarios reales e invitaciones por email.
-- [ ] Alta y edición de **clientes** y **proyectos** desde la app.
-- [ ] Carga real de **documentos** y **entregables**.
+- [ ] Alta y edición de **clientes**, **proyectos** y **equipos** desde la app.
+- [ ] Subida y descarga real de archivos.
 - [ ] Publicación en Vercel.
 
-### Etapa 2 — Herramientas EOS (incluye procesos y mejora)
+### Etapa 2 — Más herramientas EOS
 
-- **Visión (V/TO):** visión, valores, foco y metas de cada cliente.
-- **Organigrama de responsabilidades** (Accountability Chart): puestos, responsables y funciones.
-- **Procesos:** mapa de procesos y ficha de cada uno (responsable, pasos, entradas, salidas,
-  indicadores), con tareas vinculadas. Corresponde al componente *Process* de EOS.
-- **Rocks:** objetivos trimestrales con responsable.
+- **Reunión semanal (Level 10):** agenda, scorecard, repaso de objetivos y lista de issues.
 - **Scorecard:** indicadores semanales con meta y responsable.
-- **Lista de temas** (Issues) para resolver con el método IDS. Acá también entran los
-  proyectos de mejora y los problemas detectados en los procesos.
-- **Reuniones semanales** (Level 10): agenda, temas tratados y tareas que salen de la reunión.
-
-> Se descartó una etapa separada de Calidad: esos conceptos (procesos, mejora,
-> indicadores, problemas) quedan cubiertos por las herramientas EOS.
+- **Visión (V/TO)** y **organigrama de responsabilidades** de cada cliente.
+- **Procesos:** mapa de procesos y ficha de cada uno, con responsable e indicadores.
 
 ### Etapa 3 — Extras
 
@@ -116,6 +126,18 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 - Reportes para presentar al cliente.
 - IA: leer un documento del proyecto (PDF, Word, HTML) y proponer objetivos y tareas
   para revisar antes de cargarlos.
+
+## Alternativas evaluadas (noviembre 2026)
+
+| Herramienta | Por qué no |
+|---|---|
+| Ninety (EOS) | El plan gratis no permite crear objetivos, tareas ni issues; el pago es por usuario. |
+| Basecamp | Buena separación interna/cliente, pero gratis tiene un solo proyecto y no tiene EOS. |
+| Zoho Projects | Gratis limitado a pocos usuarios y proyectos; sin EOS ni análisis de causas. |
+
+Ninguna combina sin costo: separación interno/cliente, flujo de issues con análisis de causas y
+línea de tiempo del proyecto. Se toman como referencia el "visible para el cliente" de Basecamp
+y el flujo de issues de EOS.
 
 ## Forma de trabajo
 

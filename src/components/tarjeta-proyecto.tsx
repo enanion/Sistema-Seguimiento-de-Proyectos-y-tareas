@@ -6,8 +6,8 @@ import { getClienteSinControl, getObjetivos, getTareasDeProyecto } from "@/lib/d
 import { fecha, progreso } from "@/lib/formato";
 import type { Proyecto } from "@/lib/types";
 
-export function TarjetaProyecto({ proyecto, mostrarCliente = true }: { proyecto: Proyecto; mostrarCliente?: boolean }) {
-  const tareas = getTareasDeProyecto(proyecto.id);
+export async function TarjetaProyecto({ proyecto, mostrarCliente = true }: { proyecto: Proyecto; mostrarCliente?: boolean }) {
+  const tareas = await getTareasDeProyecto(proyecto.id);
   return (
     <Link href={`/proyectos/${proyecto.id}`} className="group block rounded-xl focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none">
       <Card className="h-full transition-shadow group-hover:shadow-md group-hover:ring-brand-teal-light">

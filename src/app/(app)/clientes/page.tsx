@@ -11,6 +11,7 @@ export const metadata: Metadata = { title: "Clientes" };
 export default async function ClientesPage() {
   const [clientes, proyectos] = await Promise.all([getClientesVisibles(), getProyectosVisibles()]);
   const personas = getPersonas();
+  const tareasPorProyecto = new Map(await Promise.all(proyectos.map(async (p) => [p.id, await getTareasDeProyecto(p.id)] as const)));
 
   return (
     <>
@@ -21,7 +22,7 @@ export default async function ClientesPage() {
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {clientes.map((c) => {
             const suyos = proyectos.filter((p) => p.clienteId === c.id);
-            const tareas = suyos.flatMap((p) => getTareasDeProyecto(p.id));
+            const tareas = suyos.flatMap((p) => tareasPorProyecto.get(p.id) ?? []);
             return (
               <Link key={c.id} href={`/clientes/${c.id}`} className="group block rounded-xl">
                 <Card className="h-full transition-shadow group-hover:shadow-md group-hover:ring-brand-teal-light">

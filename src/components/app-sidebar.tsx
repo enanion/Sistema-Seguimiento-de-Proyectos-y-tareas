@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTransition } from "react";
 import {
+  AlertTriangleIcon,
   Building2Icon,
   ChevronsUpDownIcon,
   FolderKanbanIcon,
@@ -41,6 +42,7 @@ const NAV = [
   { href: "/", label: "Inicio", icon: HomeIcon },
   { href: "/mis-tareas", label: "Mis tareas", icon: ListChecksIcon },
   { href: "/proyectos", label: "Proyectos", icon: FolderKanbanIcon },
+  { href: "/issues", label: "Issues", icon: AlertTriangleIcon },
   { href: "/clientes", label: "Clientes", icon: Building2Icon },
 ];
 

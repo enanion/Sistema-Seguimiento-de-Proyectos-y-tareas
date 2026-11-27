@@ -2,8 +2,8 @@ import { notFound } from "next/navigation";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { AvatarPersona, Encabezado, Vacio } from "@/components/comunes";
 import { TarjetaProyecto } from "@/components/tarjeta-proyecto";
-import { getCliente, getPersona, getPersonas, getProyectosVisibles } from "@/lib/datos";
-import { ROL_LABEL } from "@/lib/types";
+import { getCliente, getPersonas, getProyectosVisibles } from "@/lib/datos";
+import { ROL_LABEL, esBiorg } from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/clientes/[id]">) {
   const c = await getCliente((await params).id);
@@ -17,7 +17,8 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
 
   const proyectos = await getProyectosVisibles(cliente.id);
   const personas = getPersonas().filter((p) => p.clienteId === cliente.id);
-  const consultores = cliente.consultorIds.map((cid) => getPersona(cid)).filter((p) => p !== undefined);
+  const idsBiorg = new Set(proyectos.flatMap((p) => p.participanteIds));
+  const consultores = getPersonas().filter((p) => esBiorg(p) && idsBiorg.has(p.id));
 
   return (
     <>

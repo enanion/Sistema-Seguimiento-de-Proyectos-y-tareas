@@ -2,10 +2,12 @@ import Link from "next/link";
 import { AlertTriangleIcon, CheckCircle2Icon, CircleDashedIcon, ClockIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { BarraProgreso, Encabezado, EstadoProyectoBadge, EstadoTareaBadge, Vacio } from "@/components/comunes";
+import { BarraProgreso, Encabezado, EstadoIssueBadge, EstadoProyectoBadge, EstadoTareaBadge, Vacio } from "@/components/comunes";
 import {
   getClienteSinControl,
+  getIssues,
   getMisTareas,
+  getProyectoSinControl,
   getProyectosVisibles,
   getTareasDeProyecto,
   getUsuarioActual,
@@ -19,6 +21,10 @@ export default async function InicioPage() {
     getProyectosVisibles(),
   ]);
 
+  const avances = new Map(
+    await Promise.all(proyectos.map(async (p) => [p.id, progreso(await getTareasDeProyecto(p.id))] as const)),
+  );
+  const issuesAbiertos = getIssues(usuario).filter((i) => i.estado !== "resuelto");
   const abiertas = misTareas.filter((t) => t.estado !== "hecha").sort((a, b) => a.fechaLimite.localeCompare(b.fechaLimite));
   const conteo = contarPorEstado(misTareas);
   const vencidas = misTareas.filter(estaVencida).length;
@@ -102,7 +108,7 @@ export default async function InicioPage() {
                       </Link>
                       <EstadoProyectoBadge estado={p.estado} />
                     </div>
-                    <BarraProgreso valor={progreso(getTareasDeProyecto(p.id))} />
+                    <BarraProgreso valor={avances.get(p.id) ?? 0} />
                   </li>
                 ))}
               </ul>
@@ -110,6 +116,34 @@ export default async function InicioPage() {
           </CardContent>
         </Card>
       </div>
+
+      {issuesAbiertos.length > 0 && (
+        <Card className="mt-6">
+          <CardHeader>
+            <CardTitle>Issues abiertos</CardTitle>
+            <CardDescription>Problemas que bloquean el avance, para tratar en la reunión semanal</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <ul className="divide-y">
+              {issuesAbiertos.slice(0, 5).map((i) => (
+                <li key={i.id} className="py-3 first:pt-0 last:pb-0">
+                  <Link href={`/issues/${i.id}`} className="flex items-center gap-3 hover:underline">
+                    <AlertTriangleIcon className="size-4 shrink-0 text-amber-600" />
+                    <span className="min-w-0 flex-1 truncate font-medium">{i.titulo}</span>
+                    <span className="hidden text-xs text-muted-foreground sm:block">{getClienteSinControl(getProyectoSinControl(i.proyectoId)!.clienteId)?.nombre}</span>
+                    <EstadoIssueBadge estado={i.estado} />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            {issuesAbiertos.length > 5 && (
+              <Button asChild variant="outline" size="sm" className="mt-4">
+                <Link href="/issues">Ver todos los issues</Link>
+              </Button>
+            )}
+          </CardContent>
+        </Card>
+      )}
     </>
   );
 }

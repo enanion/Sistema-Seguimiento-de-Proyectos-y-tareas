@@ -1,3 +1,4 @@
+import type { DefinicionProblema } from "./types";
 import type { EstadoTarea, Tarea } from "./types";
 
 const fmtFecha = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -33,4 +34,31 @@ export function iniciales(nombre: string): string {
 
 export function tamano(kb: number): string {
   return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+}
+
+const fmtHora = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });
+
+export function fechaHora(iso: string): string {
+  return fmtHora.format(new Date(iso));
+}
+
+// ---------- Issues ----------
+
+
+/** Campos de la definición del problema que todavía están vacíos. */
+export function camposFaltantes(d: DefinicionProblema): (keyof DefinicionProblema)[] {
+  return (Object.keys(d) as (keyof DefinicionProblema)[]).filter((k) => !String(d[k]).trim());
+}
+
+/**
+ * Chequeos para saber si el problema está bien definido antes de analizar causas.
+ * Devuelve la lista de avisos; vacía si está todo bien.
+ */
+export function avisosDefinicion(d: DefinicionProblema, cantidadEvidencias: number): string[] {
+  const avisos: string[] = [];
+  const faltan = camposFaltantes(d).length;
+  if (faltan > 0) avisos.push(`Faltan completar ${faltan} ${faltan === 1 ? "dato" : "datos"} de la definición.`);
+  if (cantidadEvidencias === 0) avisos.push("No hay evidencia cargada (fotos, registros, planillas, reclamos).");
+  if (d.origen === "comentario") avisos.push("El problema surge de un comentario: verificalo con una medición u observación.");
+  return avisos;
 }

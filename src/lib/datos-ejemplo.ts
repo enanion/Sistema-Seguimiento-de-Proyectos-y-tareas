@@ -2,9 +2,11 @@
 // Todos los nombres son ficticios.
 
 import type {
+  Archivo,
   Cliente,
-  Documento,
-  Entregable,
+  Comentario,
+  Evento,
+  Issue,
   Objetivo,
   Persona,
   Proyecto,
@@ -16,6 +18,7 @@ export const personas: Persona[] = [
   { id: "p-admin", nombre: "Ana Ferreyra", email: "ana@biorg.demo", rol: "admin", clienteId: null, puesto: "Directora" },
   { id: "p-cons1", nombre: "Martín Ríos", email: "martin@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultor EOS" },
   { id: "p-cons2", nombre: "Sofía Medina", email: "sofia@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultora de procesos" },
+  { id: "p-cons3", nombre: "Pablo Quiroga", email: "pablo@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultor de calidad" },
 
   // Cliente 1: Metalúrgica Del Litoral
   { id: "p-c1-1", nombre: "Jorge Paredes", email: "jorge@metlitoral.demo", rol: "directivo", clienteId: "c-1", puesto: "Gerente general" },
@@ -35,22 +38,23 @@ export const personas: Persona[] = [
 ];
 
 export const clientes: Cliente[] = [
-  { id: "c-1", nombre: "Metalúrgica Del Litoral", rubro: "Industria metalúrgica", consultorIds: ["p-cons1"] },
-  { id: "c-2", nombre: "Lácteos San Javier", rubro: "Alimentos", consultorIds: ["p-cons1", "p-cons2"] },
-  { id: "c-3", nombre: "Clínica Ribera", rubro: "Salud", consultorIds: ["p-cons2"] },
+  { id: "c-1", nombre: "Metalúrgica Del Litoral", rubro: "Industria metalúrgica" },
+  { id: "c-2", nombre: "Lácteos San Javier", rubro: "Alimentos" },
+  { id: "c-3", nombre: "Clínica Ribera", rubro: "Salud" },
 ];
 
+// Cada proyecto tiene su propio equipo, mezclando gente de BIORG y del cliente.
 export const proyectos: Proyecto[] = [
   {
     id: "pr-1",
     clienteId: "c-1",
     nombre: "Implementación EOS",
-    descripcion: "Ordenar la gestión con EOS: visión compartida, responsables claros, Rocks trimestrales y reunión semanal.",
+    descripcion: "Ordenar la gestión con EOS: visión compartida, responsables claros, objetivos y reunión semanal.",
     estado: "en_curso",
     fechaInicio: "2026-09-01",
     fechaFin: "2027-03-31",
     responsableId: "p-cons1",
-    participanteIds: ["p-c1-1", "p-c1-2", "p-c1-3", "p-c1-4"],
+    participanteIds: ["p-cons1", "p-cons3", "p-c1-1", "p-c1-2", "p-c1-3", "p-c1-4"],
   },
   {
     id: "pr-2",
@@ -60,8 +64,8 @@ export const proyectos: Proyecto[] = [
     estado: "en_curso",
     fechaInicio: "2026-10-15",
     fechaFin: "2027-02-28",
-    responsableId: "p-cons1",
-    participanteIds: ["p-c1-1", "p-c1-2", "p-c1-3"],
+    responsableId: "p-cons3",
+    participanteIds: ["p-cons3", "p-c1-1", "p-c1-2", "p-c1-3"],
   },
   {
     id: "pr-3",
@@ -72,7 +76,7 @@ export const proyectos: Proyecto[] = [
     fechaInicio: "2026-10-01",
     fechaFin: "2027-01-31",
     responsableId: "p-cons2",
-    participanteIds: ["p-c2-1", "p-c2-2", "p-c2-3"],
+    participanteIds: ["p-cons2", "p-cons1", "p-c2-1", "p-c2-2", "p-c2-3"],
   },
   {
     id: "pr-4",
@@ -83,64 +87,156 @@ export const proyectos: Proyecto[] = [
     fechaInicio: "2026-12-01",
     fechaFin: "2027-04-30",
     responsableId: "p-cons2",
-    participanteIds: ["p-c3-1", "p-c3-2", "p-c3-3"],
+    participanteIds: ["p-cons2", "p-c3-1", "p-c3-2", "p-c3-3"],
   },
 ];
 
 export const objetivos: Objetivo[] = [
-  { id: "o-1", proyectoId: "pr-1", titulo: "Definir la visión de la empresa (V/TO)", descripcion: "Valores, foco, meta a 10 años y plan a 1 año.", responsableId: "p-c1-1", fechaLimite: "2026-11-15" },
-  { id: "o-2", proyectoId: "pr-1", titulo: "Armar el organigrama de responsabilidades", descripcion: "Puestos, responsables y las 5 funciones clave de cada puesto.", responsableId: "p-cons1", fechaLimite: "2026-12-20" },
-  { id: "o-3", proyectoId: "pr-1", titulo: "Instalar la reunión semanal de 90 minutos", descripcion: "Agenda fija, scorecard y lista de temas.", responsableId: "p-c1-1", fechaLimite: "2027-01-31" },
+  { id: "o-1", proyectoId: "pr-1", titulo: "Definir la visión de la empresa (V/TO)", descripcion: "Valores, foco, meta a 10 años y plan a 1 año.", responsableId: "p-c1-1", fechaInicio: "2026-09-01", fechaLimite: "2026-11-15" },
+  { id: "o-2", proyectoId: "pr-1", titulo: "Armar el organigrama de responsabilidades", descripcion: "Puestos, responsables y las 5 funciones clave de cada puesto.", responsableId: "p-cons1", fechaInicio: "2026-11-01", fechaLimite: "2026-12-20" },
+  { id: "o-3", proyectoId: "pr-1", titulo: "Instalar la reunión semanal de 90 minutos", descripcion: "Agenda fija, scorecard y lista de issues.", responsableId: "p-c1-1", fechaInicio: "2026-12-01", fechaLimite: "2027-03-31" },
 
-  { id: "o-4", proyectoId: "pr-2", titulo: "Medir la situación actual de scrap", descripcion: "Línea base de scrap y retrabajos por tipo de pieza.", responsableId: "p-c1-3", fechaLimite: "2026-11-30" },
-  { id: "o-5", proyectoId: "pr-2", titulo: "Estandarizar la puesta a punto de la plegadora", descripcion: "Instructivo, capacitación y control.", responsableId: "p-c1-2", fechaLimite: "2027-01-15" },
+  { id: "o-4", proyectoId: "pr-2", titulo: "Medir la situación actual de scrap", descripcion: "Línea base de scrap y retrabajos por tipo de pieza.", responsableId: "p-c1-3", fechaInicio: "2026-10-15", fechaLimite: "2026-11-30" },
+  { id: "o-5", proyectoId: "pr-2", titulo: "Estandarizar la puesta a punto de la plegadora", descripcion: "Instructivo, capacitación y control.", responsableId: "p-c1-2", fechaInicio: "2026-12-01", fechaLimite: "2027-01-15" },
 
-  { id: "o-6", proyectoId: "pr-3", titulo: "Relevar los procesos comerciales", descripcion: "Desde el pedido hasta la facturación.", responsableId: "p-c2-2", fechaLimite: "2026-12-10" },
-  { id: "o-7", proyectoId: "pr-3", titulo: "Relevar los procesos de planta", descripcion: "Recepción de leche, elaboración y despacho.", responsableId: "p-c2-3", fechaLimite: "2027-01-10" },
+  { id: "o-6", proyectoId: "pr-3", titulo: "Relevar los procesos comerciales", descripcion: "Desde el pedido hasta la facturación.", responsableId: "p-c2-2", fechaInicio: "2026-10-01", fechaLimite: "2026-12-10" },
+  { id: "o-7", proyectoId: "pr-3", titulo: "Relevar los procesos de planta", descripcion: "Recepción de leche, elaboración y despacho.", responsableId: "p-c2-3", fechaInicio: "2026-11-15", fechaLimite: "2027-01-10" },
 
-  { id: "o-8", proyectoId: "pr-4", titulo: "Diagnóstico del circuito de admisión", descripcion: "Tiempos, cuellos de botella y reclamos.", responsableId: "p-c3-3", fechaLimite: "2026-12-22" },
+  { id: "o-8", proyectoId: "pr-4", titulo: "Diagnóstico del circuito de admisión", descripcion: "Tiempos, cuellos de botella y reclamos.", responsableId: "p-c3-3", fechaInicio: "2026-12-01", fechaLimite: "2026-12-22" },
 ];
+
+const T = (t: Omit<Tarea, "visibilidad"> & { visibilidad?: Tarea["visibilidad"] }): Tarea => ({
+  visibilidad: "compartido",
+  ...t,
+});
 
 export const tareas: Tarea[] = [
-  // o-1
-  { id: "t-1", objetivoId: "o-1", titulo: "Taller de valores con el equipo directivo", responsableId: "p-cons1", fechaLimite: "2026-10-10", estado: "hecha" },
-  { id: "t-2", objetivoId: "o-1", titulo: "Redactar la meta a 10 años", responsableId: "p-c1-1", fechaLimite: "2026-10-30", estado: "hecha" },
-  { id: "t-3", objetivoId: "o-1", titulo: "Validar el plan a 1 año con los socios", responsableId: "p-c1-1", fechaLimite: "2026-11-15", estado: "en_curso" },
-  // o-2
-  { id: "t-4", objetivoId: "o-2", titulo: "Listar las funciones actuales de cada área", responsableId: "p-c1-4", fechaLimite: "2026-12-01", estado: "en_curso" },
-  { id: "t-5", objetivoId: "o-2", titulo: "Borrador del organigrama de responsabilidades", responsableId: "p-cons1", fechaLimite: "2026-12-10", estado: "pendiente" },
-  { id: "t-6", objetivoId: "o-2", titulo: "Revisión con gerencia", responsableId: "p-c1-1", fechaLimite: "2026-12-20", estado: "pendiente" },
-  // o-3
-  { id: "t-7", objetivoId: "o-3", titulo: "Definir los indicadores del scorecard", responsableId: "p-c1-2", fechaLimite: "2027-01-10", estado: "pendiente" },
-  { id: "t-8", objetivoId: "o-3", titulo: "Primera reunión semanal acompañada", responsableId: "p-cons1", fechaLimite: "2027-01-20", estado: "pendiente" },
-  // o-4
-  { id: "t-9", objetivoId: "o-4", titulo: "Planilla de registro de scrap por turno", responsableId: "p-c1-3", fechaLimite: "2026-11-10", estado: "hecha" },
-  { id: "t-10", objetivoId: "o-4", titulo: "Registrar scrap durante 3 semanas", responsableId: "p-c1-2", fechaLimite: "2026-11-30", estado: "en_curso" },
-  { id: "t-11", objetivoId: "o-4", titulo: "Pareto de causas", responsableId: "p-c1-3", fechaLimite: "2026-12-05", estado: "pendiente" },
-  // o-5
-  { id: "t-12", objetivoId: "o-5", titulo: "Filmar la puesta a punto actual", responsableId: "p-c1-2", fechaLimite: "2026-12-12", estado: "pendiente" },
-  { id: "t-13", objetivoId: "o-5", titulo: "Redactar el instructivo", responsableId: "p-c1-3", fechaLimite: "2027-01-05", estado: "pendiente" },
-  // o-6
-  { id: "t-14", objetivoId: "o-6", titulo: "Entrevista con el área comercial", responsableId: "p-cons2", fechaLimite: "2026-11-20", estado: "hecha" },
-  { id: "t-15", objetivoId: "o-6", titulo: "Diagrama del proceso de pedidos", responsableId: "p-cons2", fechaLimite: "2026-12-01", estado: "en_curso" },
-  { id: "t-16", objetivoId: "o-6", titulo: "Definir responsable e indicadores", responsableId: "p-c2-1", fechaLimite: "2026-12-10", estado: "pendiente" },
-  // o-7
-  { id: "t-17", objetivoId: "o-7", titulo: "Recorrida por planta", responsableId: "p-cons2", fechaLimite: "2026-12-05", estado: "pendiente" },
-  { id: "t-18", objetivoId: "o-7", titulo: "Relevar registros de recepción de leche", responsableId: "p-c2-3", fechaLimite: "2026-12-15", estado: "pendiente" },
-  // o-8
-  { id: "t-19", objetivoId: "o-8", titulo: "Medir tiempos de espera durante una semana", responsableId: "p-c3-3", fechaLimite: "2026-12-12", estado: "pendiente" },
-  { id: "t-20", objetivoId: "o-8", titulo: "Analizar reclamos del último año", responsableId: "p-c3-2", fechaLimite: "2026-12-18", estado: "pendiente" },
+  // pr-1 / o-1
+  T({ id: "t-1", proyectoId: "pr-1", objetivoId: "o-1", titulo: "Taller de valores con el equipo directivo", responsableId: "p-cons1", fechaLimite: "2026-10-10", estado: "hecha" }),
+  T({ id: "t-2", proyectoId: "pr-1", objetivoId: "o-1", titulo: "Redactar la meta a 10 años", responsableId: "p-c1-1", fechaLimite: "2026-10-30", estado: "hecha" }),
+  T({ id: "t-3", proyectoId: "pr-1", objetivoId: "o-1", titulo: "Validar el plan a 1 año con los socios", responsableId: "p-c1-1", fechaLimite: "2026-11-15", estado: "en_curso" }),
+  // pr-1 / o-2
+  T({ id: "t-4", proyectoId: "pr-1", objetivoId: "o-2", titulo: "Listar las funciones actuales de cada área", responsableId: "p-c1-4", fechaLimite: "2026-12-01", estado: "en_curso" }),
+  T({ id: "t-5", proyectoId: "pr-1", objetivoId: "o-2", titulo: "Borrador del organigrama de responsabilidades", responsableId: "p-cons1", fechaLimite: "2026-12-10", estado: "pendiente" }),
+  T({ id: "t-6", proyectoId: "pr-1", objetivoId: "o-2", titulo: "Revisión con gerencia", responsableId: "p-c1-1", fechaLimite: "2026-12-20", estado: "pendiente" }),
+  T({ id: "t-21", proyectoId: "pr-1", objetivoId: "o-2", titulo: "Preparar propuesta de puestos antes de la reunión", responsableId: "p-cons3", fechaLimite: "2026-12-05", estado: "pendiente", visibilidad: "interno" }),
+  // pr-1 / o-3
+  T({ id: "t-7", proyectoId: "pr-1", objetivoId: "o-3", titulo: "Definir los indicadores del scorecard", responsableId: "p-c1-2", fechaLimite: "2027-01-10", estado: "pendiente" }),
+  T({ id: "t-8", proyectoId: "pr-1", objetivoId: "o-3", titulo: "Primera reunión semanal acompañada", responsableId: "p-cons1", fechaLimite: "2027-01-20", estado: "pendiente" }),
+  // pr-1 / issue
+  T({ id: "t-22", proyectoId: "pr-1", issueId: "i-1", titulo: "Agendar una reunión con los dos socios juntos", responsableId: "p-c1-4", fechaLimite: "2026-12-03", estado: "pendiente" }),
+  T({ id: "t-23", proyectoId: "pr-1", issueId: "i-1", titulo: "Enviar el plan a 1 año resumido en una página", responsableId: "p-cons1", fechaLimite: "2026-11-30", estado: "en_curso" }),
+  // pr-2
+  T({ id: "t-9", proyectoId: "pr-2", objetivoId: "o-4", titulo: "Planilla de registro de scrap por turno", responsableId: "p-c1-3", fechaLimite: "2026-11-10", estado: "hecha" }),
+  T({ id: "t-10", proyectoId: "pr-2", objetivoId: "o-4", titulo: "Registrar scrap durante 3 semanas", responsableId: "p-c1-2", fechaLimite: "2026-11-30", estado: "en_curso" }),
+  T({ id: "t-11", proyectoId: "pr-2", objetivoId: "o-4", titulo: "Pareto de causas", responsableId: "p-cons3", fechaLimite: "2026-12-05", estado: "pendiente" }),
+  T({ id: "t-12", proyectoId: "pr-2", objetivoId: "o-5", titulo: "Filmar la puesta a punto actual", responsableId: "p-c1-2", fechaLimite: "2026-12-12", estado: "pendiente" }),
+  T({ id: "t-13", proyectoId: "pr-2", objetivoId: "o-5", titulo: "Redactar el instructivo", responsableId: "p-c1-3", fechaLimite: "2027-01-05", estado: "pendiente" }),
+  T({ id: "t-24", proyectoId: "pr-2", eventoId: "ev-6", titulo: "Pedir al proveedor el certificado de la chapa", responsableId: "p-c1-3", fechaLimite: "2026-11-28", estado: "pendiente" }),
+  // pr-3
+  T({ id: "t-14", proyectoId: "pr-3", objetivoId: "o-6", titulo: "Entrevista con el área comercial", responsableId: "p-cons2", fechaLimite: "2026-11-20", estado: "hecha" }),
+  T({ id: "t-15", proyectoId: "pr-3", objetivoId: "o-6", titulo: "Diagrama del proceso de pedidos", responsableId: "p-cons2", fechaLimite: "2026-12-01", estado: "en_curso" }),
+  T({ id: "t-16", proyectoId: "pr-3", objetivoId: "o-6", titulo: "Definir responsable e indicadores", responsableId: "p-c2-1", fechaLimite: "2026-12-10", estado: "pendiente" }),
+  T({ id: "t-17", proyectoId: "pr-3", objetivoId: "o-7", titulo: "Recorrida por planta", responsableId: "p-cons2", fechaLimite: "2026-12-05", estado: "pendiente" }),
+  T({ id: "t-18", proyectoId: "pr-3", objetivoId: "o-7", titulo: "Relevar registros de recepción de leche", responsableId: "p-c2-3", fechaLimite: "2026-12-15", estado: "pendiente" }),
+  // pr-4
+  T({ id: "t-19", proyectoId: "pr-4", objetivoId: "o-8", titulo: "Medir tiempos de espera durante una semana", responsableId: "p-c3-3", fechaLimite: "2026-12-12", estado: "pendiente" }),
+  T({ id: "t-20", proyectoId: "pr-4", objetivoId: "o-8", titulo: "Analizar reclamos del último año", responsableId: "p-c3-2", fechaLimite: "2026-12-18", estado: "pendiente" }),
 ];
 
-export const documentos: Documento[] = [
-  { id: "d-1", proyectoId: "pr-1", nombre: "Propuesta de consultoría EOS.pdf", tipo: "pdf", tamanoKb: 820, subidoPorId: "p-cons1", fecha: "2026-08-25" },
-  { id: "d-2", proyectoId: "pr-1", nombre: "Relevamiento inicial.docx", tipo: "word", tamanoKb: 145, subidoPorId: "p-cons1", fecha: "2026-09-05" },
-  { id: "d-3", proyectoId: "pr-2", nombre: "Diagnóstico de producción.html", tipo: "html", tamanoKb: 64, subidoPorId: "p-cons1", fecha: "2026-10-16" },
-  { id: "d-4", proyectoId: "pr-3", nombre: "Alcance del mapa de procesos.pdf", tipo: "pdf", tamanoKb: 410, subidoPorId: "p-cons2", fecha: "2026-09-28" },
+export const eventos: Evento[] = [
+  { id: "ev-1", proyectoId: "pr-1", tipo: "reunion", titulo: "Reunión de inicio", fecha: "2026-09-03", participanteIds: ["p-cons1", "p-c1-1", "p-c1-4"], resumen: "Presentamos la metodología EOS y acordamos el alcance. Próximo paso: taller de valores.", visibilidad: "compartido" },
+  { id: "ev-2", proyectoId: "pr-1", tipo: "taller", titulo: "Taller de valores y foco", fecha: "2026-10-08", participanteIds: ["p-cons1", "p-cons3", "p-c1-1", "p-c1-2", "p-c1-3"], resumen: "Se definieron 4 valores centrales y el foco de la empresa. Quedó pendiente redactar la meta a 10 años.", visibilidad: "compartido" },
+  { id: "ev-3", proyectoId: "pr-1", tipo: "reunion", titulo: "Revisión interna del avance", fecha: "2026-11-05", participanteIds: ["p-cons1", "p-cons3"], resumen: "Los socios no logran acordar el plan a 1 año. Proponemos una reunión con ambos y un resumen de una página.", visibilidad: "interno" },
+  { id: "ev-4", proyectoId: "pr-1", tipo: "entrega", titulo: "Entrega de la V/TO versión 1", fecha: "2026-11-02", participanteIds: ["p-cons1", "p-c1-1"], resumen: "Se entregó la primera versión de la visión para revisión de los socios.", visibilidad: "compartido" },
+  { id: "ev-5", proyectoId: "pr-1", tipo: "reunion", titulo: "Revisión del organigrama con gerencia", fecha: "2026-12-12", participanteIds: ["p-cons1", "p-c1-1"], resumen: "", visibilidad: "compartido" },
+  { id: "ev-6", proyectoId: "pr-2", tipo: "visita", titulo: "Visita a planta: línea de plegado", fecha: "2026-11-18", participanteIds: ["p-cons3", "p-c1-2", "p-c1-3"], resumen: "Observamos tres puestas a punto. La mayor parte del scrap aparece en piezas de chapa de un proveedor nuevo.", visibilidad: "compartido" },
+  { id: "ev-7", proyectoId: "pr-3", tipo: "reunion", titulo: "Entrevista área comercial", fecha: "2026-11-20", participanteIds: ["p-cons2", "p-c2-2"], resumen: "Se relevó el circuito de pedidos. Hay doble carga en planilla y sistema.", visibilidad: "compartido" },
 ];
 
-export const entregables: Entregable[] = [
-  { id: "e-1", objetivoId: "o-1", nombre: "V-TO Metalúrgica Del Litoral v1.pdf", tipo: "pdf", tamanoKb: 230, subidoPorId: "p-cons1", fecha: "2026-11-02" },
-  { id: "e-2", objetivoId: "o-4", nombre: "Planilla de scrap.xlsx", tipo: "excel", tamanoKb: 52, subidoPorId: "p-c1-3", fecha: "2026-11-10" },
-  { id: "e-3", objetivoId: "o-6", nombre: "Notas entrevista comercial.docx", tipo: "word", tamanoKb: 38, subidoPorId: "p-cons2", fecha: "2026-11-20" },
+const SIN_DEFINIR = { esperado: "", real: "", donde: "", cuando: "", magnitud: "", origen: "" } as const;
+
+export const issues: Issue[] = [
+  {
+    id: "i-1",
+    proyectoId: "pr-1",
+    titulo: "Los socios no acuerdan el plan a 1 año",
+    estado: "en_analisis",
+    responsableId: "p-cons1",
+    fecha: "2026-11-12",
+    visibilidad: "compartido",
+    objetivoId: "o-1",
+    tareaBloqueadaId: "t-3",
+    definicion: {
+      esperado: "Plan a 1 año validado por ambos socios antes del 15 de noviembre.",
+      real: "Se presentaron 3 versiones del plan y ninguna fue aprobada por los dos socios.",
+      donde: "Reuniones de dirección (socios de comercial y de producción).",
+      cuando: "Desde el 20 de octubre, en las 3 reuniones de revisión.",
+      magnitud: "3 semanas de atraso; bloquea el objetivo de la visión y el inicio del organigrama.",
+      origen: "observacion",
+    },
+    porques: [
+      "¿Por qué no se valida el plan? Porque cada socio propone metas de facturación distintas.",
+      "¿Por qué proponen metas distintas? Porque cada uno calcula con números de su propia área.",
+      "¿Por qué usan números distintos? Porque no hay un tablero común de indicadores de la empresa.",
+    ],
+    causaRaiz: "",
+  },
+  {
+    id: "i-2",
+    proyectoId: "pr-2",
+    titulo: "Hay mucho scrap con el proveedor nuevo",
+    estado: "abierto",
+    responsableId: "p-c1-3",
+    fecha: "2026-11-19",
+    visibilidad: "compartido",
+    objetivoId: "o-4",
+    definicion: {
+      esperado: "Scrap menor al 3% en la línea de plegado.",
+      real: "",
+      donde: "Línea de plegado, piezas de chapa 2 mm.",
+      cuando: "",
+      magnitud: "",
+      origen: "comentario",
+    },
+    porques: [],
+    causaRaiz: "",
+  },
+  {
+    id: "i-3",
+    proyectoId: "pr-1",
+    titulo: "Resistencia del jefe de administración a los cambios",
+    estado: "abierto",
+    responsableId: "p-cons3",
+    fecha: "2026-11-20",
+    visibilidad: "interno",
+    definicion: { ...SIN_DEFINIR },
+    porques: [],
+    causaRaiz: "",
+  },
+];
+
+export const archivos: Archivo[] = [
+  { id: "a-1", proyectoId: "pr-1", nombre: "Propuesta de consultoría EOS.pdf", tipo: "pdf", tamanoKb: 820, subidoPorId: "p-cons1", fecha: "2026-08-25", categoria: "trabajo", visibilidad: "compartido", estado: "final" },
+  { id: "a-2", proyectoId: "pr-1", nombre: "Relevamiento inicial.docx", tipo: "word", tamanoKb: 145, subidoPorId: "p-cons1", fecha: "2026-09-05", categoria: "trabajo", visibilidad: "interno", estado: "borrador" },
+  { id: "a-3", proyectoId: "pr-1", nombre: "Organigrama actual.pdf", tipo: "pdf", tamanoKb: 310, subidoPorId: "p-c1-4", fecha: "2026-09-04", categoria: "cliente", visibilidad: "compartido", estado: "final", eventoId: "ev-1" },
+  { id: "a-4", proyectoId: "pr-1", nombre: "Acta reunión de inicio.docx", tipo: "word", tamanoKb: 40, subidoPorId: "p-cons1", fecha: "2026-09-03", categoria: "acta", visibilidad: "compartido", estado: "final", eventoId: "ev-1" },
+  { id: "a-5", proyectoId: "pr-1", nombre: "V-TO Metalúrgica Del Litoral v1.pdf", tipo: "pdf", tamanoKb: 230, subidoPorId: "p-cons1", fecha: "2026-11-02", categoria: "entregable", visibilidad: "compartido", estado: "final", objetivoId: "o-1", eventoId: "ev-4" },
+  { id: "a-6", proyectoId: "pr-1", nombre: "Notas internas taller de valores.docx", tipo: "word", tamanoKb: 22, subidoPorId: "p-cons3", fecha: "2026-10-08", categoria: "trabajo", visibilidad: "interno", estado: "borrador", eventoId: "ev-2" },
+  { id: "a-7", proyectoId: "pr-1", nombre: "Borrador organigrama de responsabilidades.xlsx", tipo: "excel", tamanoKb: 64, subidoPorId: "p-cons1", fecha: "2026-11-25", categoria: "trabajo", visibilidad: "interno", estado: "borrador", objetivoId: "o-2" },
+  { id: "a-8", proyectoId: "pr-2", nombre: "Diagnóstico de producción.html", tipo: "html", tamanoKb: 64, subidoPorId: "p-cons3", fecha: "2026-10-16", categoria: "trabajo", visibilidad: "compartido", estado: "final" },
+  { id: "a-9", proyectoId: "pr-2", nombre: "Planilla de scrap.xlsx", tipo: "excel", tamanoKb: 52, subidoPorId: "p-c1-3", fecha: "2026-11-10", categoria: "entregable", visibilidad: "compartido", estado: "final", objetivoId: "o-4" },
+  { id: "a-10", proyectoId: "pr-2", nombre: "Fotos visita plegadora.jpg", tipo: "imagen", tamanoKb: 2400, subidoPorId: "p-cons3", fecha: "2026-11-18", categoria: "trabajo", visibilidad: "compartido", estado: "final", eventoId: "ev-6" },
+  { id: "a-14", proyectoId: "pr-1", nombre: "Comparación de las 3 versiones del plan.xlsx", tipo: "excel", tamanoKb: 48, subidoPorId: "p-cons1", fecha: "2026-11-12", categoria: "evidencia", visibilidad: "compartido", estado: "final", issueId: "i-1" },
+  { id: "a-15", proyectoId: "pr-1", nombre: "Actas de las reuniones de dirección.pdf", tipo: "pdf", tamanoKb: 210, subidoPorId: "p-c1-4", fecha: "2026-11-12", categoria: "evidencia", visibilidad: "compartido", estado: "final", issueId: "i-1" },
+  { id: "a-11", proyectoId: "pr-3", nombre: "Alcance del mapa de procesos.pdf", tipo: "pdf", tamanoKb: 410, subidoPorId: "p-cons2", fecha: "2026-09-28", categoria: "trabajo", visibilidad: "compartido", estado: "final" },
+  { id: "a-12", proyectoId: "pr-3", nombre: "Notas entrevista comercial.docx", tipo: "word", tamanoKb: 38, subidoPorId: "p-cons2", fecha: "2026-11-20", categoria: "acta", visibilidad: "compartido", estado: "final", objetivoId: "o-6", eventoId: "ev-7" },
+  { id: "a-13", proyectoId: "pr-3", nombre: "Listado de clientes y pedidos.xlsx", tipo: "excel", tamanoKb: 180, subidoPorId: "p-c2-2", fecha: "2026-11-21", categoria: "cliente", visibilidad: "compartido", estado: "final", objetivoId: "o-6" },
+];
+
+export const comentarios: Comentario[] = [
+  { id: "cm-1", entidad: "issue", entidadId: "i-1", autorId: "p-cons1", texto: "Lo tratamos en la reunión del jueves. Propongo armar un tablero común antes de volver a discutir metas.", fecha: "2026-11-13T15:20:00Z", visibilidad: "compartido" },
+  { id: "cm-2", entidad: "issue", entidadId: "i-1", autorId: "p-c1-1", texto: "De acuerdo. Lucía puede juntar los números de cada área.", fecha: "2026-11-13T18:02:00Z", visibilidad: "compartido" },
+  { id: "cm-3", entidad: "issue", entidadId: "i-1", autorId: "p-cons3", texto: "Ojo: el socio de comercial no quiere mostrar márgenes. Hablarlo aparte antes.", fecha: "2026-11-14T10:45:00Z", visibilidad: "interno" },
+  { id: "cm-4", entidad: "evento", entidadId: "ev-6", autorId: "p-c1-2", texto: "Subí las fotos de la puesta a punto del turno tarde.", fecha: "2026-11-18T20:10:00Z", visibilidad: "compartido" },
 ];

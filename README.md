@@ -8,15 +8,21 @@ con acceso por persona según su rol. El plan completo está en [`PLAN.md`](PLAN
 
 Funciona con **datos de ejemplo** mientras se conecta Supabase:
 
-- **Inicio:** resumen de tus tareas y avance de cada proyecto.
+- **Inicio:** resumen de tus tareas, avance de cada proyecto e issues abiertos.
 - **Mis tareas:** tabla tipo Excel (AG Grid) con búsqueda, filtros, cambio de estado y exportación a CSV.
-- **Proyectos:** objetivos → tareas (tildar, agregar) y entregables; documentos del proyecto; equipo.
-- **Clientes:** proyectos y personas de cada organización.
+- **Proyecto:**
+  - *Objetivos* con su plazo, tareas, entregables y bloqueos.
+  - *Línea de tiempo* de reuniones, visitas y entregas, con acta, archivos, tareas y comentarios.
+  - *Issues* con definición del problema, evidencia, 5 porqués, causa raíz y acciones.
+  - *Documentos* clasificados (material del cliente, trabajo en curso, actas, entregables, evidencia).
+  - *Equipo* BIORG y del cliente.
+- **Issues:** todos los problemas abiertos, para la reunión semanal.
+- **Interno / compartido:** lo interno solo lo ve el equipo BIORG.
 - **Permisos por rol:** abajo a la izquierda hay un selector *"Demo: ver la app como…"* para
   ver la aplicación como cada persona (consultor, directivo, integrante) y comprobar qué ve cada una.
 
 Los cambios de la demo se guardan en memoria y se pierden al reiniciar el servidor.
-La subida de archivos se activa al conectar Supabase.
+Al subir un archivo se registra su nombre y clasificación; el contenido se guarda cuando se conecte Supabase.
 
 ## Tecnología
 
@@ -41,9 +47,9 @@ Después abrir http://localhost:3000.
 
 | Carpeta | Qué hay |
 |---|---|
-| `src/app/(app)/` | Pantallas: inicio, mis tareas, proyectos, clientes |
-| `src/app/acciones.ts` | Acciones del servidor (cambiar estado, crear tareas y objetivos) con control de permisos |
-| `src/components/` | Componentes propios (menú lateral, tabla de tareas, tarjetas) |
+| `src/app/(app)/` | Pantallas: inicio, mis tareas, proyectos, issues, clientes |
+| `src/app/acciones.ts` | Acciones del servidor (tareas, objetivos, reuniones, issues, archivos, comentarios) con control de permisos |
+| `src/components/` | Componentes propios (menú lateral, formularios, editor de issues, tabla de tareas) |
 | `src/components/ui/` | Componentes de shadcn/ui |
 | `src/lib/datos.ts` | Acceso a datos y reglas de visibilidad. Es lo único que cambia al conectar Supabase |
 | `src/lib/datos-ejemplo.ts` | Datos de ejemplo (ficticios) |

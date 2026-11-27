@@ -3,11 +3,15 @@ import { Progress } from "@/components/ui/progress";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
 import { estaVencida, iniciales } from "@/lib/formato";
+import { LockIcon } from "lucide-react";
 import {
+  ESTADO_ISSUE_LABEL,
   ESTADO_PROYECTO_LABEL,
   ESTADO_TAREA_LABEL,
+  type EstadoIssue,
   type EstadoProyecto,
   type EstadoTarea,
+  type Visibilidad,
 } from "@/lib/types";
 
 export function Encabezado({
@@ -95,5 +99,28 @@ export function Vacio({ children }: { children: React.ReactNode }) {
     <div className="rounded-xl border border-dashed bg-background p-8 text-center text-sm text-muted-foreground">
       {children}
     </div>
+  );
+}
+
+export function VisibilidadBadge({ visibilidad, className }: { visibilidad: Visibilidad; className?: string }) {
+  if (visibilidad !== "interno") return null;
+  return (
+    <Badge variant="outline" className={cn("gap-1 border-brand-navy/20 bg-brand-navy/5 text-brand-navy dark:text-foreground", className)} title="Solo lo ve el equipo BIORG">
+      <LockIcon className="size-3" /> Interno
+    </Badge>
+  );
+}
+
+const ESTILO_ISSUE: Record<EstadoIssue, string> = {
+  abierto: "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300",
+  en_analisis: "bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-200 dark:border-amber-900",
+  resuelto: "bg-accent text-brand-teal-dark border-brand-teal-light dark:text-brand-teal-light",
+};
+
+export function EstadoIssueBadge({ estado }: { estado: EstadoIssue }) {
+  return (
+    <Badge variant="outline" className={ESTILO_ISSUE[estado]}>
+      {ESTADO_ISSUE_LABEL[estado]}
+    </Badge>
   );
 }

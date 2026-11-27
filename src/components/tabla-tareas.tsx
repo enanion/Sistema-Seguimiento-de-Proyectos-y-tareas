@@ -78,7 +78,7 @@ export function TablaTareas({
         valueFormatter: (p) => (p.value ? fecha(p.value) : ""),
       },
       { field: "responsable", headerName: "Responsable", width: 170 },
-      { field: "objetivo", headerName: "Objetivo", flex: 1.5, minWidth: 200 },
+      { field: "origen", headerName: "Objetivo / origen", flex: 1.5, minWidth: 220 },
       {
         field: "proyecto",
         headerName: "Proyecto",

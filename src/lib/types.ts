@@ -10,6 +10,9 @@ export const ROL_LABEL: Record<Rol, string> = {
   integrante: "Integrante",
 };
 
+/** Equipo BIORG (admin, consultor) o gente del cliente (directivo, integrante). */
+export const esBiorg = (p: { rol: Rol }) => p.rol === "admin" || p.rol === "consultor";
+
 export type Persona = {
   id: string;
   nombre: string;
@@ -24,8 +27,6 @@ export type Cliente = {
   id: string;
   nombre: string;
   rubro: string;
-  /** Consultores de BIORG asignados a este cliente. */
-  consultorIds: string[];
 };
 
 export type EstadoProyecto = "planificado" | "en_curso" | "pausado" | "finalizado";
@@ -46,8 +47,19 @@ export type Proyecto = {
   fechaInicio: string;
   fechaFin: string;
   responsableId: string;
-  /** Personas que participan y pueden ver el proyecto. */
+  /** Equipo del proyecto: personas de BIORG y del cliente que participan. */
   participanteIds: string[];
+};
+
+/**
+ * Lo "interno" solo lo ve el equipo BIORG del proyecto.
+ * Lo "compartido" también lo ve la gente del cliente.
+ */
+export type Visibilidad = "interno" | "compartido";
+
+export const VISIBILIDAD_LABEL: Record<Visibilidad, string> = {
+  interno: "Interno",
+  compartido: "Compartido con el cliente",
 };
 
 export type Objetivo = {
@@ -56,6 +68,7 @@ export type Objetivo = {
   titulo: string;
   descripcion: string;
   responsableId: string;
+  fechaInicio: string;
   fechaLimite: string;
 };
 
@@ -69,24 +82,150 @@ export const ESTADO_TAREA_LABEL: Record<EstadoTarea, string> = {
 
 export type Tarea = {
   id: string;
-  objetivoId: string;
+  proyectoId: string;
   titulo: string;
   responsableId: string;
   fechaLimite: string;
   estado: EstadoTarea;
+  visibilidad: Visibilidad;
+  /** De dónde salió la tarea. Puede ser de un objetivo, de un issue o de una reunión. */
+  objetivoId?: string;
+  issueId?: string;
+  eventoId?: string;
 };
+
+// ---------- Línea de tiempo ----------
+
+export type TipoEvento = "reunion" | "visita" | "entrega" | "taller" | "otro";
+
+export const TIPO_EVENTO_LABEL: Record<TipoEvento, string> = {
+  reunion: "Reunión",
+  visita: "Visita",
+  entrega: "Entrega",
+  taller: "Taller",
+  otro: "Otro",
+};
+
+/** Algo que pasó (o va a pasar) en el proyecto: reunión, visita, entrega… */
+export type Evento = {
+  id: string;
+  proyectoId: string;
+  tipo: TipoEvento;
+  titulo: string;
+  fecha: string;
+  participanteIds: string[];
+  /** Acta o resumen: qué se habló, qué se decidió. */
+  resumen: string;
+  visibilidad: Visibilidad;
+};
+
+// ---------- Issues (EOS + análisis de causas) ----------
+
+export type EstadoIssue = "abierto" | "en_analisis" | "resuelto";
+
+export const ESTADO_ISSUE_LABEL: Record<EstadoIssue, string> = {
+  abierto: "Abierto",
+  en_analisis: "En análisis",
+  resuelto: "Resuelto",
+};
+
+export type OrigenProblema = "medicion" | "observacion" | "reclamo" | "comentario";
+
+export const ORIGEN_PROBLEMA_LABEL: Record<OrigenProblema, string> = {
+  medicion: "Medición o registro",
+  observacion: "Observación directa",
+  reclamo: "Reclamo de cliente o usuario",
+  comentario: "Comentario de alguien (sin verificar)",
+};
+
+/**
+ * Definición del problema: separa los hechos de las opiniones antes de analizar causas.
+ * Todos los campos arrancan vacíos y se completan antes de los 5 porqués.
+ */
+export type DefinicionProblema = {
+  /** Qué debería pasar (el estándar, la meta o lo acordado). */
+  esperado: string;
+  /** Qué pasa en realidad, descripto como un hecho observable. */
+  real: string;
+  /** Dónde ocurre: área, proceso, máquina, producto. */
+  donde: string;
+  /** Desde cuándo o cuándo ocurre. */
+  cuando: string;
+  /** Cuánto o con qué frecuencia: el tamaño del problema. */
+  magnitud: string;
+  /** Cómo se detectó. */
+  origen: OrigenProblema | "";
+};
+
+export const CAMPOS_DEFINICION: { campo: Exclude<keyof DefinicionProblema, "origen">; label: string; ayuda: string }[] = [
+  { campo: "esperado", label: "¿Qué debería pasar?", ayuda: "El estándar, la meta o lo acordado." },
+  { campo: "real", label: "¿Qué pasa en realidad?", ayuda: "Un hecho que se pueda ver o medir, no una opinión." },
+  { campo: "donde", label: "¿Dónde ocurre?", ayuda: "Área, proceso, máquina, producto, cliente." },
+  { campo: "cuando", label: "¿Desde cuándo o cuándo ocurre?", ayuda: "Fecha, turno, momento del proceso." },
+  { campo: "magnitud", label: "¿Cuánto o con qué frecuencia?", ayuda: "Cantidad, porcentaje, veces por semana." },
+];
+
+/** Algo que bloquea el avance. Se trata en la reunión semanal (método IDS). */
+export type Issue = {
+  id: string;
+  proyectoId: string;
+  titulo: string;
+  estado: EstadoIssue;
+  responsableId: string;
+  fecha: string;
+  visibilidad: Visibilidad;
+  /** Qué está bloqueando. */
+  objetivoId?: string;
+  tareaBloqueadaId?: string;
+  /** Paso 1: definición del problema. La evidencia son los archivos con este issueId. */
+  definicion: DefinicionProblema;
+  /** Paso 2: 5 porqués. */
+  porques: string[];
+  /** Paso 3: causa raíz. */
+  causaRaiz: string;
+};
+
+// ---------- Archivos ----------
+
+export type CategoriaArchivo = "cliente" | "trabajo" | "acta" | "entregable" | "evidencia";
+
+export const CATEGORIA_ARCHIVO_LABEL: Record<CategoriaArchivo, string> = {
+  cliente: "Material del cliente",
+  trabajo: "Trabajo en curso",
+  acta: "Acta de reunión",
+  entregable: "Entregable",
+  evidencia: "Evidencia de un problema",
+};
+
+export type EstadoArchivo = "borrador" | "final";
 
 export type Archivo = {
   id: string;
+  proyectoId: string;
   nombre: string;
-  tipo: "pdf" | "word" | "excel" | "html" | "otro";
+  tipo: "pdf" | "word" | "excel" | "html" | "imagen" | "otro";
   tamanoKb: number;
   subidoPorId: string;
   fecha: string;
+  categoria: CategoriaArchivo;
+  visibilidad: Visibilidad;
+  estado: EstadoArchivo;
+  /** A qué está asociado (opcional). */
+  objetivoId?: string;
+  eventoId?: string;
+  issueId?: string;
 };
 
-/** Documento general del proyecto (propuesta, relevamiento, etc.). */
-export type Documento = Archivo & { proyectoId: string };
+// ---------- Comentarios ----------
 
-/** Entregable vinculado a un objetivo. */
-export type Entregable = Archivo & { objetivoId: string };
+export type TipoEntidad = "tarea" | "issue" | "evento";
+
+export type Comentario = {
+  id: string;
+  entidad: TipoEntidad;
+  entidadId: string;
+  autorId: string;
+  texto: string;
+  fecha: string;
+  visibilidad: Visibilidad;
+};

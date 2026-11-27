@@ -1,72 +1,78 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarIcon, FileIcon, FileSpreadsheetIcon, FileTextIcon, FileCodeIcon, TargetIcon, UserIcon } from "lucide-react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardAction } from "@/components/ui/card";
+import {
+  AlertTriangleIcon,
+  CalendarIcon,
+  ChevronRightIcon,
+  ClipboardListIcon,
+  FlagIcon,
+  HandshakeIcon,
+  MapPinIcon,
+  PackageCheckIcon,
+  PresentationIcon,
+  TargetIcon,
+  UserIcon,
+  UsersIcon,
+} from "lucide-react";
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
 import {
   AvatarPersona,
   BarraProgreso,
   Encabezado,
+  EstadoIssueBadge,
   EstadoProyectoBadge,
-  EstadoTareaBadge,
   Vacio,
+  VisibilidadBadge,
 } from "@/components/comunes";
+import { Comentarios, ListaArchivos, ListaTareas } from "@/components/bloques";
 import {
-  BotonSubirArchivo,
-  CheckTarea,
   DialogoNuevaTarea,
+  DialogoNuevoEvento,
+  DialogoNuevoIssue,
   DialogoNuevoObjetivo,
+  DialogoSubirArchivo,
   type OpcionPersona,
-} from "@/components/proyecto-interactivo";
+} from "@/components/formularios";
 import {
+  filtrarTareas,
+  getArchivos,
   getClienteSinControl,
-  getDocumentos,
-  getEntregables,
+  getComentarios,
+  getEquipo,
+  getEventos,
+  getIssues,
   getObjetivos,
-  getPersona,
-  getPersonasAsignables,
   getProyecto,
-  getTareasDeObjetivo,
-  getTareasDeProyecto,
   getUsuarioActual,
+  nombreDe,
   puedeEditarProyecto,
 } from "@/lib/datos";
-import { fecha, progreso, tamano } from "@/lib/formato";
-import { ROL_LABEL, type Archivo } from "@/lib/types";
+import { avisosDefinicion, fecha, hoyISO, progreso } from "@/lib/formato";
+import {
+  CATEGORIA_ARCHIVO_LABEL,
+  ROL_LABEL,
+  TIPO_EVENTO_LABEL,
+  esBiorg,
+  type CategoriaArchivo,
+  type Evento,
+  type Persona,
+  type TipoEvento,
+} from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/proyectos/[id]">) {
   const p = await getProyecto((await params).id);
   return { title: p?.nombre ?? "Proyecto" };
 }
 
-const ICONO_ARCHIVO: Record<Archivo["tipo"], typeof FileIcon> = {
-  pdf: FileTextIcon,
-  word: FileTextIcon,
-  excel: FileSpreadsheetIcon,
-  html: FileCodeIcon,
-  otro: FileIcon,
+const ICONO_EVENTO: Record<TipoEvento, typeof CalendarIcon> = {
+  reunion: UsersIcon,
+  visita: MapPinIcon,
+  entrega: PackageCheckIcon,
+  taller: PresentationIcon,
+  otro: FlagIcon,
 };
-
-function ListaArchivos({ archivos }: { archivos: Archivo[] }) {
-  return (
-    <ul className="divide-y rounded-lg border bg-background">
-      {archivos.map((a) => {
-        const Icono = ICONO_ARCHIVO[a.tipo];
-        return (
-          <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
-            <Icono className="size-5 shrink-0 text-brand-teal-dark" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{a.nombre}</p>
-              <p className="text-xs text-muted-foreground">
-                {getPersona(a.subidoPorId)?.nombre} · {fecha(a.fecha)} · {tamano(a.tamanoKb)}
-              </p>
-            </div>
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
 
 export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id]">) {
   const { id } = await params;
@@ -75,18 +81,21 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
 
   const cliente = getClienteSinControl(proyecto.clienteId)!;
   const editable = puedeEditarProyecto(usuario, proyecto);
-  const objetivos = getObjetivos(proyecto.id);
-  const documentos = getDocumentos(proyecto.id);
-  const avance = progreso(getTareasDeProyecto(proyecto.id));
-  const responsable = getPersona(proyecto.responsableId);
-  const asignables: OpcionPersona[] = getPersonasAsignables(proyecto).map((p) => ({
+  const interno = esBiorg(usuario);
+  const equipo = getEquipo(proyecto);
+  const opcionesEquipo: OpcionPersona[] = equipo.map((p) => ({
     id: p.id,
     nombre: p.nombre,
-    detalle: p.puesto ?? ROL_LABEL[p.rol],
+    detalle: esBiorg(p) ? `BIORG · ${p.puesto ?? ROL_LABEL[p.rol]}` : (p.puesto ?? ROL_LABEL[p.rol]),
   }));
-  const equipo = [...new Set([proyecto.responsableId, ...proyecto.participanteIds])]
-    .map((pid) => getPersona(pid))
-    .filter((p) => p !== undefined);
+
+  const objetivos = getObjetivos(proyecto.id);
+  const tareas = filtrarTareas(usuario, { proyectoId: proyecto.id });
+  const eventos = getEventos(usuario, proyecto.id);
+  const issues = getIssues(usuario, proyecto.id);
+  const archivos = getArchivos(usuario, { proyectoId: proyecto.id });
+  const issuesAbiertos = issues.filter((i) => i.estado !== "resuelto");
+  const opcionesTareas = tareas.filter((t) => t.estado !== "hecha").map((t) => ({ id: t.id, nombre: t.titulo }));
 
   return (
     <>
@@ -98,11 +107,10 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
         }
         titulo={proyecto.nombre}
         bajada={proyecto.descripcion}
-        acciones={editable ? <DialogoNuevoObjetivo proyectoId={proyecto.id} personas={asignables} /> : undefined}
       />
 
       <Card className="mb-6" size="sm">
-        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <CardContent className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           <div>
             <p className="mb-1 text-xs text-muted-foreground">Estado</p>
             <EstadoProyectoBadge estado={proyecto.estado} />
@@ -119,94 +127,120 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
             <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
               <UserIcon className="size-3" /> Responsable
             </p>
-            <p className="text-sm font-medium">{responsable?.nombre}</p>
+            <p className="text-sm font-medium">{nombreDe(proyecto.responsableId)}</p>
+          </div>
+          <div>
+            <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
+              <AlertTriangleIcon className="size-3" /> Issues abiertos
+            </p>
+            <p className="text-sm font-medium">{issuesAbiertos.length}</p>
           </div>
           <div>
             <p className="mb-1 text-xs text-muted-foreground">Avance general</p>
-            <BarraProgreso valor={avance} />
+            <BarraProgreso valor={progreso(tareas)} />
           </div>
         </CardContent>
       </Card>
 
       <Tabs defaultValue="objetivos">
-        <TabsList>
-          <TabsTrigger value="objetivos">Objetivos y tareas ({objetivos.length})</TabsTrigger>
-          <TabsTrigger value="documentos">Documentos ({documentos.length})</TabsTrigger>
-          <TabsTrigger value="equipo">Equipo ({equipo.length})</TabsTrigger>
-        </TabsList>
+        <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
+          <TabsList>
+            <TabsTrigger value="objetivos">Objetivos ({objetivos.length})</TabsTrigger>
+            <TabsTrigger value="linea">Línea de tiempo ({eventos.length})</TabsTrigger>
+            <TabsTrigger value="issues">Issues ({issuesAbiertos.length})</TabsTrigger>
+            <TabsTrigger value="documentos">Documentos ({archivos.length})</TabsTrigger>
+            <TabsTrigger value="equipo">Equipo ({equipo.length})</TabsTrigger>
+          </TabsList>
+        </div>
 
+        {/* ---------- Objetivos ---------- */}
         <TabsContent value="objetivos" className="mt-4 space-y-4">
+          {editable && (
+            <div className="flex justify-end">
+              <DialogoNuevoObjetivo proyectoId={proyecto.id} personas={opcionesEquipo} />
+            </div>
+          )}
           {objetivos.length === 0 && <Vacio>Este proyecto todavía no tiene objetivos.</Vacio>}
-          {objetivos.map((o, i) => {
-            const tareas = getTareasDeObjetivo(o.id);
-            const entregables = getEntregables(o.id);
+          {objetivos.map((o, n) => {
+            const tareasObj = tareas.filter((t) => t.objetivoId === o.id);
+            const issuesObj = issuesAbiertos.filter((i) => i.objetivoId === o.id);
+            const entregables = archivos.filter((a) => a.objetivoId === o.id);
             return (
               <Card key={o.id}>
                 <CardHeader>
                   <CardTitle className="flex items-start gap-2 text-base">
                     <TargetIcon className="mt-0.5 size-4 shrink-0 text-brand-teal" />
                     <span>
-                      <span className="text-muted-foreground">Objetivo {i + 1}.</span> {o.titulo}
+                      <span className="text-muted-foreground">Objetivo {n + 1}.</span> {o.titulo}
                     </span>
                   </CardTitle>
                   <CardDescription>
                     {o.descripcion && <span className="block">{o.descripcion}</span>}
                     <span className="mt-1 block text-xs">
-                      Responsable: {getPersona(o.responsableId)?.nombre} · Fecha límite: {fecha(o.fechaLimite)}
+                      Responsable: {nombreDe(o.responsableId)} · {fecha(o.fechaInicio, true)} → {fecha(o.fechaLimite)}
                     </span>
                   </CardDescription>
                   <CardAction className="w-40">
-                    <BarraProgreso valor={progreso(tareas)} />
+                    <BarraProgreso valor={progreso(tareasObj)} />
                   </CardAction>
                 </CardHeader>
-                <CardContent className="grid gap-6 lg:grid-cols-3">
-                  <div className="lg:col-span-2">
-                    <div className="mb-2 flex items-center justify-between">
-                      <h3 className="text-sm font-semibold">Tareas</h3>
-                      {editable && (
-                        <DialogoNuevaTarea objetivoId={o.id} objetivoTitulo={o.titulo} personas={asignables} />
-                      )}
+                <CardContent className="space-y-4">
+                  {issuesObj.length > 0 && (
+                    <div className="space-y-2">
+                      {issuesObj.map((i) => (
+                        <Link
+                          key={i.id}
+                          href={`/issues/${i.id}`}
+                          className="flex items-center gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-900 hover:bg-amber-100 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100"
+                        >
+                          <AlertTriangleIcon className="size-4 shrink-0" />
+                          <span className="min-w-0 flex-1 truncate">
+                            <span className="font-medium">Bloqueo:</span> {i.titulo}
+                          </span>
+                          <EstadoIssueBadge estado={i.estado} />
+                          <ChevronRightIcon className="size-4" />
+                        </Link>
+                      ))}
                     </div>
-                    {tareas.length === 0 ? (
-                      <Vacio>Sin tareas todavía.</Vacio>
-                    ) : (
-                      <ul className="divide-y rounded-lg border bg-background">
-                        {tareas.map((t) => {
-                          const resp = getPersona(t.responsableId);
-                          return (
-                            <li key={t.id} className="flex items-start gap-3 px-3 py-2.5">
-                              <CheckTarea
-                                tareaId={t.id}
-                                estado={t.estado}
-                                titulo={t.titulo}
-                                habilitado={editable || t.responsableId === usuario.id}
-                              />
-                              <div className="min-w-0 flex-1">
-                                <p className={t.estado === "hecha" ? "text-muted-foreground line-through" : "font-medium"}>
-                                  {t.titulo}
-                                </p>
-                                <p className="text-xs text-muted-foreground">
-                                  {resp?.nombre} · {fecha(t.fechaLimite, true)}
-                                </p>
-                              </div>
-                              {resp && <AvatarPersona nombre={resp.nombre} className="hidden sm:flex" />}
-                              <EstadoTareaBadge estado={t.estado} fechaLimite={t.fechaLimite} />
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    )}
-                  </div>
-                  <div>
-                    <div className="mb-2 flex items-center justify-between">
-                      <h3 className="text-sm font-semibold">Entregables</h3>
-                      <BotonSubirArchivo texto="Subir" />
+                  )}
+                  <div className="grid gap-6 lg:grid-cols-3">
+                    <div className="lg:col-span-2">
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <h3 className="text-sm font-semibold">Tareas</h3>
+                        <div className="flex gap-1">
+                          <DialogoNuevoIssue
+                            proyectoId={proyecto.id}
+                            tareas={tareasObj.filter((t) => t.estado !== "hecha").map((t) => ({ id: t.id, nombre: t.titulo }))}
+                            personas={opcionesEquipo}
+                            mostrarVisibilidad={interno}
+                            variante="chico"
+                          />
+                          {editable && (
+                            <DialogoNuevaTarea
+                              proyectoId={proyecto.id}
+                              objetivoId={o.id}
+                              contexto={`Objetivo: ${o.titulo}`}
+                              personas={opcionesEquipo}
+                              mostrarVisibilidad={interno}
+                            />
+                          )}
+                        </div>
+                      </div>
+                      <ListaTareas tareas={tareasObj} usuario={usuario} editable={editable} />
                     </div>
-                    {entregables.length === 0 ? (
-                      <Vacio>Sin entregables todavía.</Vacio>
-                    ) : (
-                      <ListaArchivos archivos={entregables} />
-                    )}
+                    <div>
+                      <div className="mb-2 flex items-center justify-between">
+                        <h3 className="text-sm font-semibold">Entregables y archivos</h3>
+                        <DialogoSubirArchivo
+                          proyectoId={proyecto.id}
+                          objetivoId={o.id}
+                          categoria="entregable"
+                          mostrarVisibilidad={interno}
+                          texto="Subir"
+                        />
+                      </div>
+                      <ListaArchivos archivos={entregables} vacio="Sin archivos todavía." />
+                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -214,48 +248,270 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
           })}
         </TabsContent>
 
-        <TabsContent value="documentos" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Documentos del proyecto</CardTitle>
-              <CardDescription>Propuesta, relevamientos, diagnósticos y todo lo que describe el proyecto.</CardDescription>
-              {editable && (
-                <CardAction>
-                  <BotonSubirArchivo texto="Subir documento" />
-                </CardAction>
-              )}
-            </CardHeader>
-            <CardContent>
-              {documentos.length === 0 ? <Vacio>No hay documentos cargados.</Vacio> : <ListaArchivos archivos={documentos} />}
-            </CardContent>
-          </Card>
+        {/* ---------- Línea de tiempo ---------- */}
+        <TabsContent value="linea" className="mt-4 space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">Reuniones, visitas y entregas del proyecto, con sus actas, archivos y tareas.</p>
+            {editable && <DialogoNuevoEvento proyectoId={proyecto.id} personas={opcionesEquipo} mostrarVisibilidad={interno} />}
+          </div>
+          {eventos.length === 0 ? (
+            <Vacio>Todavía no hay nada registrado.</Vacio>
+          ) : (
+            <LineaDeTiempo
+              eventos={eventos}
+              usuario={usuario}
+              editable={editable}
+              proyectoId={proyecto.id}
+              opcionesEquipo={opcionesEquipo}
+            />
+          )}
         </TabsContent>
 
-        <TabsContent value="equipo" className="mt-4">
-          <Card>
-            <CardHeader>
-              <CardTitle>Equipo del proyecto</CardTitle>
-              <CardDescription>Personas que pueden ver este proyecto.</CardDescription>
-            </CardHeader>
-            <CardContent>
-              <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {equipo.map((p) => (
-                  <li key={p.id} className="flex items-center gap-3 rounded-lg border bg-background p-3">
-                    <AvatarPersona nombre={p.nombre} className="size-9" />
-                    <div className="min-w-0">
-                      <p className="truncate font-medium">{p.nombre}</p>
-                      <p className="truncate text-xs text-muted-foreground">
-                        {p.puesto ?? ROL_LABEL[p.rol]}
-                        {p.clienteId === null && " · BIORG"}
-                      </p>
-                    </div>
+        {/* ---------- Issues ---------- */}
+        <TabsContent value="issues" className="mt-4 space-y-4">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              Problemas que bloquean el avance. Se definen con evidencia, se analizan con 5 porqués y se resuelven con tareas.
+            </p>
+            <DialogoNuevoIssue proyectoId={proyecto.id} tareas={opcionesTareas} personas={opcionesEquipo} mostrarVisibilidad={interno} />
+          </div>
+          {issues.length === 0 ? (
+            <Vacio>No hay issues. ¡Bien!</Vacio>
+          ) : (
+            <ul className="space-y-3">
+              {issues.map((i) => {
+                const evidencias = archivos.filter((a) => a.issueId === i.id).length;
+                const avisos = avisosDefinicion(i.definicion, evidencias);
+                const bloquea = i.tareaBloqueadaId ? tareas.find((t) => t.id === i.tareaBloqueadaId) : undefined;
+                return (
+                  <li key={i.id}>
+                    <Link href={`/issues/${i.id}`} className="group block rounded-xl">
+                      <Card size="sm" className="transition-shadow group-hover:shadow-md">
+                        <CardHeader>
+                          <CardTitle className="flex items-center gap-2 text-base">
+                            <AlertTriangleIcon className="size-4 shrink-0 text-amber-600" />
+                            {i.titulo}
+                          </CardTitle>
+                          <CardDescription>
+                            {bloquea ? `Bloquea: ${bloquea.titulo} · ` : ""}Responsable: {nombreDe(i.responsableId)} · {fecha(i.fecha, true)}
+                          </CardDescription>
+                          <CardAction className="flex gap-2">
+                            <VisibilidadBadge visibilidad={i.visibilidad} />
+                            <EstadoIssueBadge estado={i.estado} />
+                          </CardAction>
+                        </CardHeader>
+                        <CardContent className="flex flex-wrap gap-2 text-xs">
+                          <PasoIssue hecho={avisos.length === 0} texto="Problema definido" />
+                          <PasoIssue hecho={evidencias > 0} texto={`Evidencia (${evidencias})`} />
+                          <PasoIssue hecho={i.porques.length > 0} texto={`5 porqués (${i.porques.length})`} />
+                          <PasoIssue hecho={!!i.causaRaiz} texto="Causa raíz" />
+                          <PasoIssue hecho={tareas.some((t) => t.issueId === i.id)} texto="Acciones" />
+                        </CardContent>
+                      </Card>
+                    </Link>
                   </li>
-                ))}
-              </ul>
-            </CardContent>
-          </Card>
+                );
+              })}
+            </ul>
+          )}
+        </TabsContent>
+
+        {/* ---------- Documentos ---------- */}
+        <TabsContent value="documentos" className="mt-4 space-y-6">
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-sm text-muted-foreground">
+              {interno
+                ? "Todos los archivos del proyecto. Los marcados como Interno no los ve el cliente."
+                : "Archivos compartidos del proyecto."}
+            </p>
+            <DialogoSubirArchivo proyectoId={proyecto.id} mostrarVisibilidad={interno} variante="default" />
+          </div>
+          {(Object.keys(CATEGORIA_ARCHIVO_LABEL) as CategoriaArchivo[]).map((cat) => {
+            const lista = archivos.filter((a) => a.categoria === cat);
+            if (lista.length === 0) return null;
+            return (
+              <section key={cat}>
+                <h3 className="mb-2 text-sm font-semibold">
+                  {CATEGORIA_ARCHIVO_LABEL[cat]} <span className="font-normal text-muted-foreground">({lista.length})</span>
+                </h3>
+                <ListaArchivos archivos={lista} mostrarCategoria={false} />
+              </section>
+            );
+          })}
+          {archivos.length === 0 && <Vacio>No hay archivos cargados.</Vacio>}
+        </TabsContent>
+
+        {/* ---------- Equipo ---------- */}
+        <TabsContent value="equipo" className="mt-4">
+          <div className="grid gap-4 lg:grid-cols-2">
+            {[
+              { titulo: "Equipo BIORG", lista: equipo.filter(esBiorg) },
+              { titulo: `Equipo de ${cliente.nombre}`, lista: equipo.filter((p) => !esBiorg(p)) },
+            ].map((g) => (
+              <Card key={g.titulo}>
+                <CardHeader>
+                  <CardTitle>{g.titulo}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <ul className="space-y-3">
+                    {g.lista.map((p) => (
+                      <PersonaFila key={p.id} persona={p} />
+                    ))}
+                  </ul>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
         </TabsContent>
       </Tabs>
     </>
+  );
+}
+
+function PasoIssue({ hecho, texto }: { hecho: boolean; texto: string }) {
+  return (
+    <span
+      className={
+        hecho
+          ? "rounded-full bg-accent px-2 py-0.5 font-medium text-brand-teal-dark"
+          : "rounded-full border border-dashed px-2 py-0.5 text-muted-foreground"
+      }
+    >
+      {hecho ? "✓ " : ""}
+      {texto}
+    </span>
+  );
+}
+
+function PersonaFila({ persona }: { persona: Persona }) {
+  return (
+    <li className="flex items-center gap-3">
+      <AvatarPersona nombre={persona.nombre} className="size-9" />
+      <div className="min-w-0">
+        <p className="truncate font-medium">{persona.nombre}</p>
+        <p className="truncate text-xs text-muted-foreground">
+          {persona.puesto} · {ROL_LABEL[persona.rol]}
+        </p>
+      </div>
+    </li>
+  );
+}
+
+function LineaDeTiempo({
+  eventos,
+  usuario,
+  editable,
+  proyectoId,
+  opcionesEquipo,
+}: {
+  eventos: Evento[];
+  usuario: Persona;
+  editable: boolean;
+  proyectoId: string;
+  opcionesEquipo: OpcionPersona[];
+}) {
+  const hoy = hoyISO();
+  const proximos = eventos.filter((e) => e.fecha >= hoy).reverse();
+  const pasados = eventos.filter((e) => e.fecha < hoy);
+
+  return (
+    <div className="space-y-8">
+      {[
+        { titulo: "Próximos", lista: proximos },
+        { titulo: "Historial", lista: pasados },
+      ].map(
+        (g) =>
+          g.lista.length > 0 && (
+            <section key={g.titulo}>
+              <h3 className="mb-3 text-xs font-semibold tracking-wider text-muted-foreground uppercase">{g.titulo}</h3>
+              <ol className="relative space-y-4 border-l-2 border-border pl-6">
+                {g.lista.map((e) => {
+                  const Icono = ICONO_EVENTO[e.tipo];
+                  const archivos = getArchivos(usuario, { eventoId: e.id });
+                  const tareas = filtrarTareas(usuario, { eventoId: e.id });
+                  const nComentarios = getComentarios(usuario, "evento", e.id).length;
+                  return (
+                    <li key={e.id} className="relative">
+                      <span className="absolute top-3 -left-[37px] flex size-6 items-center justify-center rounded-full border-2 border-background bg-brand-teal text-white">
+                        <Icono className="size-3" />
+                      </span>
+                      <Card size="sm">
+                        <CardHeader>
+                          <CardDescription className="flex flex-wrap items-center gap-2">
+                            <span className="font-medium text-brand-teal-dark">{fecha(e.fecha)}</span>
+                            <Badge variant="secondary">{TIPO_EVENTO_LABEL[e.tipo]}</Badge>
+                            <VisibilidadBadge visibilidad={e.visibilidad} />
+                          </CardDescription>
+                          <CardTitle className="text-base">{e.titulo}</CardTitle>
+                          <CardAction className="hidden -space-x-2 sm:flex">
+                            {e.participanteIds.slice(0, 5).map((pid) => (
+                              <AvatarPersona key={pid} nombre={nombreDe(pid)} className="ring-2 ring-card" />
+                            ))}
+                          </CardAction>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                          {e.resumen ? (
+                            <p className="flex gap-2 text-sm">
+                              <ClipboardListIcon className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+                              <span>{e.resumen}</span>
+                            </p>
+                          ) : (
+                            <p className="text-sm text-muted-foreground italic">Sin acta todavía.</p>
+                          )}
+                          {e.participanteIds.length > 0 && (
+                            <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                              <HandshakeIcon className="size-3.5" />
+                              {e.participanteIds.map(nombreDe).join(", ")}
+                            </p>
+                          )}
+                          <div className="grid gap-4 md:grid-cols-2">
+                            <div>
+                              <div className="mb-2 flex items-center justify-between">
+                                <h4 className="text-xs font-semibold text-muted-foreground uppercase">Archivos</h4>
+                                <DialogoSubirArchivo
+                                  proyectoId={proyectoId}
+                                  eventoId={e.id}
+                                  categoria="acta"
+                                  mostrarVisibilidad={esBiorg(usuario)}
+                                  texto="Subir"
+                                />
+                              </div>
+                              <ListaArchivos archivos={archivos} vacio="Sin archivos." />
+                            </div>
+                            <div>
+                              <div className="mb-2 flex items-center justify-between">
+                                <h4 className="text-xs font-semibold text-muted-foreground uppercase">Tareas que surgieron</h4>
+                                {editable && (
+                                  <DialogoNuevaTarea
+                                    proyectoId={proyectoId}
+                                    eventoId={e.id}
+                                    contexto={`Surge de: ${e.titulo}`}
+                                    personas={opcionesEquipo}
+                                    mostrarVisibilidad={esBiorg(usuario)}
+                                    textoBoton="Agregar"
+                                  />
+                                )}
+                              </div>
+                              <ListaTareas tareas={tareas} usuario={usuario} editable={editable} vacio="Sin tareas." />
+                            </div>
+                          </div>
+                          <details className="group rounded-lg border bg-muted/30 p-3 open:bg-background">
+                            <summary className="cursor-pointer text-sm font-medium text-muted-foreground select-none">
+                              Comentarios ({nComentarios})
+                            </summary>
+                            <div className="mt-3">
+                              <Comentarios entidad="evento" entidadId={e.id} visibilidad={e.visibilidad} usuario={usuario} />
+                            </div>
+                          </details>
+                        </CardContent>
+                      </Card>
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          ),
+      )}
+    </div>
   );
 }
