@@ -18,4 +18,9 @@ function soloOrigen(valor: string | undefined): string {
 export const SUPABASE_URL = soloOrigen(process.env.NEXT_PUBLIC_SUPABASE_URL);
 export const SUPABASE_PUBLISHABLE_KEY = (process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "").trim();
 
-export const MODO_DEMO = !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY;
+/**
+ * Modo demo: sin las variables de Supabase, o forzado con NEXT_PUBLIC_MODO_DEMO=1
+ * (por ejemplo, solo en el entorno Preview de Vercel, para tener una versión de prueba con datos de ejemplo).
+ */
+export const MODO_DEMO =
+  process.env.NEXT_PUBLIC_MODO_DEMO === "1" || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY;

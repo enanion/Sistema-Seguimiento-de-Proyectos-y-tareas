@@ -39,6 +39,8 @@ Los enlaces de los datos de ejemplo son ficticios y no abren documentos reales.
 ## Configuración de Supabase
 
 Sin estas variables la app funciona en **modo demo** (datos de ejemplo en memoria, con selector de usuario).
+También se puede forzar el modo demo con `NEXT_PUBLIC_MODO_DEMO=1`; en Vercel se carga solo para el entorno
+*Preview*, así las versiones de prueba muestran los datos de ejemplo y *Production* usa Supabase.
 
 | Variable | Dónde se obtiene |
 |---|---|
