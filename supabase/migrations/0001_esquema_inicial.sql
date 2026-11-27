@@ -21,7 +21,8 @@ create type estado_tarea as enum ('pendiente', 'en_curso', 'hecha');
 create type tipo_evento as enum ('reunion', 'visita', 'entrega', 'taller', 'otro');
 create type estado_issue as enum ('abierto', 'en_analisis', 'resuelto');
 create type origen_problema as enum ('medicion', 'observacion', 'reclamo', 'comentario');
-create type categoria_archivo as enum ('cliente', 'trabajo', 'acta', 'entregable', 'evidencia');
+create type categoria_archivo as enum ('carpeta', 'cliente', 'trabajo', 'acta', 'entregable', 'evidencia');
+create type tipo_enlace as enum ('carpeta', 'doc', 'hoja', 'presentacion', 'formulario', 'drive', 'pdf', 'web');
 create type estado_archivo as enum ('borrador', 'final');
 create type tipo_entidad as enum ('tarea', 'issue', 'evento');
 
@@ -146,16 +147,16 @@ create table issues (
 
 alter table tareas add constraint tareas_issue_fk foreign key (issue_id) references issues (id) on delete cascade;
 
--- Archivos: el contenido vive en Supabase Storage (bucket "archivos"); acá se guardan los datos y la clasificación.
+-- Documentos: los archivos viven en Google Drive (u otro lugar); acá se guarda el enlace y su clasificación.
+-- Quién puede abrir el archivo lo decide Drive; "visibilidad" decide quién ve el enlace en la plataforma.
 create table archivos (
   id            uuid primary key default gen_random_uuid(),
   proyecto_id   uuid not null references proyectos (id) on delete cascade,
   nombre        text not null,
-  ruta_storage  text not null unique,
-  tipo_mime     text,
-  tamano_bytes  bigint,
+  url           text not null check (url ~* '^https?://'),
+  tipo          tipo_enlace not null default 'web',
   categoria     categoria_archivo not null default 'trabajo',
-  visibilidad   visibilidad not null default 'interno',
+  visibilidad   visibilidad not null default 'compartido',
   estado        estado_archivo not null default 'final',
   objetivo_id   uuid references objetivos (id) on delete set null,
   evento_id     uuid references eventos (id) on delete set null,
@@ -372,9 +373,13 @@ create policy "trabajar issues" on issues for update
   with check (puede_ver_proyecto(proyecto_id) and visibilidad_permitida(visibilidad));
 create policy "borrar issues" on issues for delete using (puede_editar_proyecto(proyecto_id));
 
--- Archivos: cualquiera del proyecto puede subir (la gente del cliente, solo compartidos).
+-- Documentos: cualquiera del proyecto puede agregar enlaces (la gente del cliente, solo compartidos);
+-- las carpetas del proyecto, solo quien lo edita.
 create policy "ver archivos" on archivos for select using (puede_ver(proyecto_id, visibilidad));
-create policy "subir archivos" on archivos for insert with check (puede_ver_proyecto(proyecto_id) and visibilidad_permitida(visibilidad));
+create policy "agregar documentos" on archivos for insert with check (
+  puede_ver_proyecto(proyecto_id) and visibilidad_permitida(visibilidad)
+  and (categoria <> 'carpeta' or puede_editar_proyecto(proyecto_id))
+);
 create policy "editar archivos" on archivos for update
   using (puede_ver(proyecto_id, visibilidad) and (puede_editar_proyecto(proyecto_id) or subido_por = auth.uid()))
   with check (puede_ver_proyecto(proyecto_id) and visibilidad_permitida(visibilidad));
@@ -392,27 +397,3 @@ create policy "comentar" on comentarios for insert with check (
   and (visibilidad = 'interno' or visibilidad_de(entidad, entidad_id) = 'compartido')
 );
 create policy "borrar mis comentarios" on comentarios for delete using (autor_id = auth.uid());
-
--- ---------- Almacenamiento de archivos ----------
--- Bucket privado. Ruta: <proyecto_id>/<id del archivo>-<nombre>.
--- Se descarga con un enlace firmado que genera el servidor después de comprobar la tabla "archivos".
-
-insert into storage.buckets (id, name, public) values ('archivos', 'archivos', false)
-  on conflict (id) do nothing;
-
-create policy "ver archivos visibles" on storage.objects for select using (
-  bucket_id = 'archivos'
-  and exists (select 1 from archivos a where a.ruta_storage = storage.objects.name and puede_ver(a.proyecto_id, a.visibilidad))
-);
-create policy "subir archivos a mis proyectos" on storage.objects for insert with check (
-  bucket_id = 'archivos' and puede_ver_proyecto(((storage.foldername(name))[1])::uuid)
-);
-create policy "borrar archivos que puedo borrar" on storage.objects for delete using (
-  bucket_id = 'archivos'
-  and exists (
-    select 1 from archivos a
-    where a.ruta_storage = storage.objects.name
-      and puede_ver(a.proyecto_id, a.visibilidad)
-      and (puede_editar_proyecto(a.proyecto_id) or a.subido_por = auth.uid())
-  )
-);

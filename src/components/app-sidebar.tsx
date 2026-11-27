@@ -7,6 +7,7 @@ import { useTransition } from "react";
 import {
   AlertTriangleIcon,
   Building2Icon,
+  CalendarDaysIcon,
   ChevronsUpDownIcon,
   FolderKanbanIcon,
   HomeIcon,
@@ -42,6 +43,7 @@ import { ROL_LABEL, type Cliente, type Persona } from "@/lib/types";
 const NAV = [
   { href: "/", label: "Inicio", icon: HomeIcon },
   { href: "/mis-tareas", label: "Mis tareas", icon: ListChecksIcon },
+  { href: "/calendario", label: "Calendario", icon: CalendarDaysIcon },
   { href: "/proyectos", label: "Proyectos", icon: FolderKanbanIcon },
   { href: "/issues", label: "Issues", icon: AlertTriangleIcon },
   { href: "/clientes", label: "Clientes", icon: Building2Icon },

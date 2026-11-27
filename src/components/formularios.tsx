@@ -4,7 +4,7 @@
 
 import { useId, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangleIcon, CalendarPlusIcon, PlusIcon, SendIcon, UploadIcon } from "lucide-react";
+import { AlertTriangleIcon, CalendarPlusIcon, LinkIcon, PlusIcon, SendIcon } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -28,10 +28,12 @@ import {
   nuevoEvento,
   nuevoIssue,
   nuevoObjetivo,
-  registrarArchivo,
+  agregarEnlace,
 } from "@/app/acciones";
+import { enlaceValido, tipoDeEnlace } from "@/lib/formato";
 import {
   CATEGORIA_ARCHIVO_LABEL,
+  TIPO_ENLACE_LABEL,
   TIPO_EVENTO_LABEL,
   type CategoriaArchivo,
   type EstadoTarea,
@@ -403,16 +405,17 @@ export function DialogoNuevoIssue({
   );
 }
 
-// ---------- Archivos ----------
+// ---------- Documentos (enlaces) ----------
 
-export function DialogoSubirArchivo({
+export function DialogoAgregarEnlace({
   proyectoId,
   issueId,
   objetivoId,
   eventoId,
   categoria = "trabajo",
+  categorias,
   mostrarVisibilidad,
-  texto = "Subir archivo",
+  texto = "Agregar enlace",
   variante = "outline",
 }: {
   proyectoId: string;
@@ -420,18 +423,23 @@ export function DialogoSubirArchivo({
   objetivoId?: string;
   eventoId?: string;
   categoria?: CategoriaArchivo;
+  /** Categorías que se pueden elegir (por defecto, todas menos "carpeta"). */
+  categorias?: CategoriaArchivo[];
   mostrarVisibilidad: boolean;
   texto?: string;
   variante?: "outline" | "default";
 }) {
   const u = useId();
-  const [archivo, setArchivo] = useState<{ nombre: string; tamano: number } | null>(null);
-  const f = useFormulario(registrarArchivo, "Archivo cargado", () => setArchivo(null));
+  const [url, setUrl] = useState("");
+  const f = useFormulario(agregarEnlace, "Enlace agregado", () => setUrl(""));
+  const opciones = categorias ?? (Object.keys(CATEGORIA_ARCHIVO_LABEL) as CategoriaArchivo[]).filter((c) => c !== "carpeta");
+  const tipo = enlaceValido(url) ? TIPO_ENLACE_LABEL[tipoDeEnlace(url)] : null;
+
   return (
     <Dialog open={f.abierto} onOpenChange={f.setAbierto}>
       <DialogTrigger asChild>
         <Button variant={variante} size="sm">
-          <UploadIcon /> {texto}
+          <LinkIcon /> {texto}
         </Button>
       </DialogTrigger>
       <DialogContent>
@@ -439,53 +447,52 @@ export function DialogoSubirArchivo({
           <DialogHeader>
             <DialogTitle>{texto}</DialogTitle>
             <DialogDescription>
-              Demo: se registra el nombre y la clasificación. El archivo se guarda de verdad cuando conectemos Supabase.
+              Pegá el enlace del documento o la carpeta (Google Drive, Docs, Sheets u otro). Quién puede abrirlo se define en Drive.
             </DialogDescription>
           </DialogHeader>
-          <Ocultos
-            valores={{ proyectoId, issueId, objetivoId, eventoId, nombre: archivo?.nombre, tamanoBytes: archivo ? String(archivo.tamano) : undefined }}
-          />
-          <Campo id={u + "archivo"} label="Archivo">
-            <Input
-              id={u + "archivo"}
-              type="file"
-              required
-              onChange={(e) => {
-                const a = e.target.files?.[0];
-                setArchivo(a ? { nombre: a.name, tamano: a.size } : null);
-              }}
-            />
+          <Ocultos valores={{ proyectoId, issueId, objetivoId, eventoId }} />
+          <Campo id={u + "url"} label="Enlace" ayuda={tipo ? `Detectado: ${tipo}` : "Ej.: https://docs.google.com/document/d/…"}>
+            <Input id={u + "url"} name="url" type="url" required autoFocus value={url} onChange={(e) => setUrl(e.target.value.trim())} placeholder="https://" />
+          </Campo>
+          <Campo id={u + "nombre"} label="Nombre" ayuda="Cómo se va a ver en la lista.">
+            <Input id={u + "nombre"} name="nombre" placeholder="Ej.: Acta reunión semanal 12/12" />
           </Campo>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Campo id={u + "categoria"} label="¿Qué es?">
-              <Select name="categoria" defaultValue={categoria}>
-                <SelectTrigger id={u + "categoria"} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {Object.entries(CATEGORIA_ARCHIVO_LABEL).map(([v, l]) => (
-                    <SelectItem key={v} value={v}>
-                      {l}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Campo>
-            <Campo id={u + "estado"} label="Estado">
-              <Select name="estado" defaultValue="final">
-                <SelectTrigger id={u + "estado"} className="w-full">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="final">Versión final</SelectItem>
-                  <SelectItem value="borrador">Borrador</SelectItem>
-                </SelectContent>
-              </Select>
-            </Campo>
+            {opciones.length > 1 ? (
+              <Campo id={u + "categoria"} label="¿Qué es?">
+                <Select name="categoria" defaultValue={categoria}>
+                  <SelectTrigger id={u + "categoria"} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {opciones.map((v) => (
+                      <SelectItem key={v} value={v}>
+                        {CATEGORIA_ARCHIVO_LABEL[v]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Campo>
+            ) : (
+              <input type="hidden" name="categoria" value={opciones[0]} />
+            )}
+            {categoria !== "carpeta" && (
+              <Campo id={u + "estado"} label="Estado">
+                <Select name="estado" defaultValue="final">
+                  <SelectTrigger id={u + "estado"} className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="final">Versión final</SelectItem>
+                    <SelectItem value="borrador">Borrador</SelectItem>
+                  </SelectContent>
+                </Select>
+              </Campo>
+            )}
           </div>
-          <CampoVisibilidad mostrar={mostrarVisibilidad} defecto={categoria === "trabajo" ? "interno" : "compartido"} />
+          <CampoVisibilidad mostrar={mostrarVisibilidad} />
           <DialogFooter>
-            <Button type="submit" disabled={f.pendiente || !archivo}>
+            <Button type="submit" disabled={f.pendiente || !tipo}>
               Guardar
             </Button>
           </DialogFooter>

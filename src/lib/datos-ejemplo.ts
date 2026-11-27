@@ -12,6 +12,7 @@ import type {
   Proyecto,
   Tarea,
 } from "./types";
+import { tipoDeEnlace } from "./formato";
 
 export const personas: Persona[] = [
   // Equipo BIORG
@@ -216,22 +217,41 @@ export const issues: Issue[] = [
   },
 ];
 
+// Enlaces de ejemplo: las direcciones son ficticias (no abren documentos reales).
+const drive = {
+  carpeta: (id: string) => `https://drive.google.com/drive/folders/demo-${id}`,
+  doc: (id: string) => `https://docs.google.com/document/d/demo-${id}/edit`,
+  hoja: (id: string) => `https://docs.google.com/spreadsheets/d/demo-${id}/edit`,
+  presentacion: (id: string) => `https://docs.google.com/presentation/d/demo-${id}/edit`,
+  archivo: (id: string) => `https://drive.google.com/file/d/demo-${id}/view`,
+};
+
+type DatosArchivo = Omit<Archivo, "tipo">;
+const A = (a: DatosArchivo): Archivo => ({ ...a, tipo: tipoDeEnlace(a.url) });
+
 export const archivos: Archivo[] = [
-  { id: "a-1", proyectoId: "pr-1", nombre: "Propuesta de consultoría EOS.pdf", tipo: "pdf", tamanoKb: 820, subidoPorId: "p-cons1", fecha: "2026-08-25", categoria: "trabajo", visibilidad: "compartido", estado: "final" },
-  { id: "a-2", proyectoId: "pr-1", nombre: "Relevamiento inicial.docx", tipo: "word", tamanoKb: 145, subidoPorId: "p-cons1", fecha: "2026-09-05", categoria: "trabajo", visibilidad: "interno", estado: "borrador" },
-  { id: "a-3", proyectoId: "pr-1", nombre: "Organigrama actual.pdf", tipo: "pdf", tamanoKb: 310, subidoPorId: "p-c1-4", fecha: "2026-09-04", categoria: "cliente", visibilidad: "compartido", estado: "final", eventoId: "ev-1" },
-  { id: "a-4", proyectoId: "pr-1", nombre: "Acta reunión de inicio.docx", tipo: "word", tamanoKb: 40, subidoPorId: "p-cons1", fecha: "2026-09-03", categoria: "acta", visibilidad: "compartido", estado: "final", eventoId: "ev-1" },
-  { id: "a-5", proyectoId: "pr-1", nombre: "V-TO Metalúrgica Del Litoral v1.pdf", tipo: "pdf", tamanoKb: 230, subidoPorId: "p-cons1", fecha: "2026-11-02", categoria: "entregable", visibilidad: "compartido", estado: "final", objetivoId: "o-1", eventoId: "ev-4" },
-  { id: "a-6", proyectoId: "pr-1", nombre: "Notas internas taller de valores.docx", tipo: "word", tamanoKb: 22, subidoPorId: "p-cons3", fecha: "2026-10-08", categoria: "trabajo", visibilidad: "interno", estado: "borrador", eventoId: "ev-2" },
-  { id: "a-7", proyectoId: "pr-1", nombre: "Borrador organigrama de responsabilidades.xlsx", tipo: "excel", tamanoKb: 64, subidoPorId: "p-cons1", fecha: "2026-11-25", categoria: "trabajo", visibilidad: "interno", estado: "borrador", objetivoId: "o-2" },
-  { id: "a-8", proyectoId: "pr-2", nombre: "Diagnóstico de producción.html", tipo: "html", tamanoKb: 64, subidoPorId: "p-cons3", fecha: "2026-10-16", categoria: "trabajo", visibilidad: "compartido", estado: "final" },
-  { id: "a-9", proyectoId: "pr-2", nombre: "Planilla de scrap.xlsx", tipo: "excel", tamanoKb: 52, subidoPorId: "p-c1-3", fecha: "2026-11-10", categoria: "entregable", visibilidad: "compartido", estado: "final", objetivoId: "o-4" },
-  { id: "a-10", proyectoId: "pr-2", nombre: "Fotos visita plegadora.jpg", tipo: "imagen", tamanoKb: 2400, subidoPorId: "p-cons3", fecha: "2026-11-18", categoria: "trabajo", visibilidad: "compartido", estado: "final", eventoId: "ev-6" },
-  { id: "a-14", proyectoId: "pr-1", nombre: "Comparación de las 3 versiones del plan.xlsx", tipo: "excel", tamanoKb: 48, subidoPorId: "p-cons1", fecha: "2026-11-12", categoria: "evidencia", visibilidad: "compartido", estado: "final", issueId: "i-1" },
-  { id: "a-15", proyectoId: "pr-1", nombre: "Actas de las reuniones de dirección.pdf", tipo: "pdf", tamanoKb: 210, subidoPorId: "p-c1-4", fecha: "2026-11-12", categoria: "evidencia", visibilidad: "compartido", estado: "final", issueId: "i-1" },
-  { id: "a-11", proyectoId: "pr-3", nombre: "Alcance del mapa de procesos.pdf", tipo: "pdf", tamanoKb: 410, subidoPorId: "p-cons2", fecha: "2026-09-28", categoria: "trabajo", visibilidad: "compartido", estado: "final" },
-  { id: "a-12", proyectoId: "pr-3", nombre: "Notas entrevista comercial.docx", tipo: "word", tamanoKb: 38, subidoPorId: "p-cons2", fecha: "2026-11-20", categoria: "acta", visibilidad: "compartido", estado: "final", objetivoId: "o-6", eventoId: "ev-7" },
-  { id: "a-13", proyectoId: "pr-3", nombre: "Listado de clientes y pedidos.xlsx", tipo: "excel", tamanoKb: 180, subidoPorId: "p-c2-2", fecha: "2026-11-21", categoria: "cliente", visibilidad: "compartido", estado: "final", objetivoId: "o-6" },
+  // Carpetas de cada proyecto: una interna y una compartida con el cliente
+  A({ id: "a-c1", proyectoId: "pr-1", nombre: "Carpeta interna BIORG", url: drive.carpeta("pr1-interna"), subidoPorId: "p-cons1", fecha: "2026-09-01", categoria: "carpeta", visibilidad: "interno", estado: "final" }),
+  A({ id: "a-c2", proyectoId: "pr-1", nombre: "Carpeta compartida con Metalúrgica", url: drive.carpeta("pr1-compartida"), subidoPorId: "p-cons1", fecha: "2026-09-01", categoria: "carpeta", visibilidad: "compartido", estado: "final" }),
+  A({ id: "a-c3", proyectoId: "pr-2", nombre: "Carpeta interna BIORG", url: drive.carpeta("pr2-interna"), subidoPorId: "p-cons3", fecha: "2026-10-15", categoria: "carpeta", visibilidad: "interno", estado: "final" }),
+  A({ id: "a-c4", proyectoId: "pr-2", nombre: "Carpeta compartida de producción", url: drive.carpeta("pr2-compartida"), subidoPorId: "p-cons3", fecha: "2026-10-15", categoria: "carpeta", visibilidad: "compartido", estado: "final" }),
+  A({ id: "a-c5", proyectoId: "pr-3", nombre: "Carpeta compartida con Lácteos San Javier", url: drive.carpeta("pr3-compartida"), subidoPorId: "p-cons2", fecha: "2026-10-01", categoria: "carpeta", visibilidad: "compartido", estado: "final" }),
+
+  A({ id: "a-1", proyectoId: "pr-1", nombre: "Propuesta de consultoría EOS", url: drive.archivo("propuesta-eos"), subidoPorId: "p-cons1", fecha: "2026-08-25", categoria: "trabajo", visibilidad: "compartido", estado: "final" }),
+  A({ id: "a-2", proyectoId: "pr-1", nombre: "Relevamiento inicial", url: drive.doc("relevamiento"), subidoPorId: "p-cons1", fecha: "2026-09-05", categoria: "trabajo", visibilidad: "interno", estado: "borrador" }),
+  A({ id: "a-3", proyectoId: "pr-1", nombre: "Organigrama actual", url: drive.archivo("organigrama-actual"), subidoPorId: "p-c1-4", fecha: "2026-09-04", categoria: "cliente", visibilidad: "compartido", estado: "final", eventoId: "ev-1" }),
+  A({ id: "a-4", proyectoId: "pr-1", nombre: "Acta reunión de inicio", url: drive.doc("acta-inicio"), subidoPorId: "p-cons1", fecha: "2026-09-03", categoria: "acta", visibilidad: "compartido", estado: "final", eventoId: "ev-1" }),
+  A({ id: "a-5", proyectoId: "pr-1", nombre: "V/TO Metalúrgica Del Litoral v1", url: drive.presentacion("vto-v1"), subidoPorId: "p-cons1", fecha: "2026-11-02", categoria: "entregable", visibilidad: "compartido", estado: "final", objetivoId: "o-1", eventoId: "ev-4" }),
+  A({ id: "a-6", proyectoId: "pr-1", nombre: "Notas internas taller de valores", url: drive.doc("notas-taller"), subidoPorId: "p-cons3", fecha: "2026-10-08", categoria: "trabajo", visibilidad: "interno", estado: "borrador", eventoId: "ev-2" }),
+  A({ id: "a-7", proyectoId: "pr-1", nombre: "Borrador organigrama de responsabilidades", url: drive.hoja("organigrama-resp"), subidoPorId: "p-cons1", fecha: "2026-11-25", categoria: "trabajo", visibilidad: "interno", estado: "borrador", objetivoId: "o-2" }),
+  A({ id: "a-14", proyectoId: "pr-1", nombre: "Comparación de las 3 versiones del plan", url: drive.hoja("comparacion-plan"), subidoPorId: "p-cons1", fecha: "2026-11-12", categoria: "evidencia", visibilidad: "compartido", estado: "final", issueId: "i-1" }),
+  A({ id: "a-15", proyectoId: "pr-1", nombre: "Actas de las reuniones de dirección", url: drive.archivo("actas-direccion"), subidoPorId: "p-c1-4", fecha: "2026-11-12", categoria: "evidencia", visibilidad: "compartido", estado: "final", issueId: "i-1" }),
+  A({ id: "a-8", proyectoId: "pr-2", nombre: "Diagnóstico de producción", url: drive.doc("diagnostico-produccion"), subidoPorId: "p-cons3", fecha: "2026-10-16", categoria: "trabajo", visibilidad: "compartido", estado: "final" }),
+  A({ id: "a-9", proyectoId: "pr-2", nombre: "Planilla de scrap", url: drive.hoja("scrap"), subidoPorId: "p-c1-3", fecha: "2026-11-10", categoria: "entregable", visibilidad: "compartido", estado: "final", objetivoId: "o-4" }),
+  A({ id: "a-10", proyectoId: "pr-2", nombre: "Fotos visita plegadora", url: drive.carpeta("fotos-plegadora"), subidoPorId: "p-cons3", fecha: "2026-11-18", categoria: "trabajo", visibilidad: "compartido", estado: "final", eventoId: "ev-6" }),
+  A({ id: "a-11", proyectoId: "pr-3", nombre: "Alcance del mapa de procesos", url: drive.archivo("alcance-mapa"), subidoPorId: "p-cons2", fecha: "2026-09-28", categoria: "trabajo", visibilidad: "compartido", estado: "final" }),
+  A({ id: "a-12", proyectoId: "pr-3", nombre: "Notas entrevista comercial", url: drive.doc("entrevista-comercial"), subidoPorId: "p-cons2", fecha: "2026-11-20", categoria: "acta", visibilidad: "compartido", estado: "final", objetivoId: "o-6", eventoId: "ev-7" }),
+  A({ id: "a-13", proyectoId: "pr-3", nombre: "Listado de clientes y pedidos", url: drive.hoja("clientes-pedidos"), subidoPorId: "p-c2-2", fecha: "2026-11-21", categoria: "cliente", visibilidad: "compartido", estado: "final", objetivoId: "o-6" }),
 ];
 
 export const comentarios: Comentario[] = [

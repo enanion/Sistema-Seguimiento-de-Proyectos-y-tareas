@@ -185,16 +185,32 @@ export type Issue = {
   causaRaiz: string;
 };
 
-// ---------- Archivos ----------
+// ---------- Documentos (enlaces) ----------
+// Los archivos viven en Google Drive (u otro lugar); la plataforma guarda el enlace y lo ordena.
 
-export type CategoriaArchivo = "cliente" | "trabajo" | "acta" | "entregable" | "evidencia";
+export type CategoriaArchivo = "carpeta" | "cliente" | "trabajo" | "acta" | "entregable" | "evidencia";
 
 export const CATEGORIA_ARCHIVO_LABEL: Record<CategoriaArchivo, string> = {
+  carpeta: "Carpeta del proyecto",
   cliente: "Material del cliente",
   trabajo: "Trabajo en curso",
   acta: "Acta de reunión",
   entregable: "Entregable",
   evidencia: "Evidencia de un problema",
+};
+
+/** Tipo de enlace, deducido de la dirección. */
+export type TipoEnlace = "carpeta" | "doc" | "hoja" | "presentacion" | "formulario" | "drive" | "pdf" | "web";
+
+export const TIPO_ENLACE_LABEL: Record<TipoEnlace, string> = {
+  carpeta: "Carpeta de Drive",
+  doc: "Documento de Google",
+  hoja: "Hoja de cálculo de Google",
+  presentacion: "Presentación de Google",
+  formulario: "Formulario de Google",
+  drive: "Archivo de Drive",
+  pdf: "PDF",
+  web: "Enlace",
 };
 
 export type EstadoArchivo = "borrador" | "final";
@@ -203,8 +219,8 @@ export type Archivo = {
   id: string;
   proyectoId: string;
   nombre: string;
-  tipo: "pdf" | "word" | "excel" | "html" | "imagen" | "otro";
-  tamanoKb: number;
+  url: string;
+  tipo: TipoEnlace;
   subidoPorId: string;
   fecha: string;
   categoria: CategoriaArchivo;

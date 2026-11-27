@@ -1,12 +1,32 @@
 // Bloques de servidor reutilizables: listas de tareas, archivos y comentarios.
 
-import { FileCodeIcon, FileIcon, FileImageIcon, FileSpreadsheetIcon, FileTextIcon, MessageSquareIcon } from "lucide-react";
+import {
+  ClipboardListIcon,
+  ExternalLinkIcon,
+  FileIcon,
+  FileSpreadsheetIcon,
+  FileTextIcon,
+  FolderIcon,
+  GlobeIcon,
+  MessageSquareIcon,
+  PresentationIcon,
+} from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AvatarPersona, EstadoTareaBadge, Vacio, VisibilidadBadge } from "@/components/comunes";
 import { CheckTarea, FormComentario } from "@/components/formularios";
 import { getComentarios, nombreDe } from "@/lib/datos";
-import { fecha, fechaHora, tamano } from "@/lib/formato";
-import { CATEGORIA_ARCHIVO_LABEL, esBiorg, type Archivo, type Persona, type Tarea, type TipoEntidad, type Visibilidad } from "@/lib/types";
+import { fecha, fechaHora } from "@/lib/formato";
+import {
+  CATEGORIA_ARCHIVO_LABEL,
+  TIPO_ENLACE_LABEL,
+  esBiorg,
+  type Archivo,
+  type Persona,
+  type Tarea,
+  type TipoEnlace,
+  type TipoEntidad,
+  type Visibilidad,
+} from "@/lib/types";
 
 export function ListaTareas({
   tareas,
@@ -40,18 +60,25 @@ export function ListaTareas({
   );
 }
 
-const ICONO_ARCHIVO: Record<Archivo["tipo"], typeof FileIcon> = {
-  pdf: FileTextIcon,
-  word: FileTextIcon,
-  excel: FileSpreadsheetIcon,
-  html: FileCodeIcon,
-  imagen: FileImageIcon,
-  otro: FileIcon,
+const ICONO_ENLACE: Record<TipoEnlace, { icono: typeof FileIcon; color: string }> = {
+  carpeta: { icono: FolderIcon, color: "text-amber-600" },
+  doc: { icono: FileTextIcon, color: "text-blue-600" },
+  hoja: { icono: FileSpreadsheetIcon, color: "text-green-700" },
+  presentacion: { icono: PresentationIcon, color: "text-orange-600" },
+  formulario: { icono: ClipboardListIcon, color: "text-purple-700" },
+  drive: { icono: FileIcon, color: "text-brand-teal-dark" },
+  pdf: { icono: FileTextIcon, color: "text-red-600" },
+  web: { icono: GlobeIcon, color: "text-brand-teal-dark" },
 };
+
+export function IconoEnlace({ tipo, className }: { tipo: TipoEnlace; className?: string }) {
+  const { icono: Icono, color } = ICONO_ENLACE[tipo];
+  return <Icono className={`${color} ${className ?? "size-5"} shrink-0`} aria-label={TIPO_ENLACE_LABEL[tipo]} />;
+}
 
 export function ListaArchivos({
   archivos,
-  vacio = "Sin archivos todavía.",
+  vacio = "Sin documentos todavía.",
   mostrarCategoria = true,
 }: {
   archivos: Archivo[];
@@ -61,16 +88,21 @@ export function ListaArchivos({
   if (archivos.length === 0) return <Vacio>{vacio}</Vacio>;
   return (
     <ul className="divide-y rounded-lg border bg-background">
-      {archivos.map((a) => {
-        const Icono = ICONO_ARCHIVO[a.tipo];
-        return (
-          <li key={a.id} className="flex items-center gap-3 px-3 py-2.5">
-            <Icono className="size-5 shrink-0 text-brand-teal-dark" />
+      {archivos.map((a) => (
+        <li key={a.id}>
+          <a
+            href={a.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group flex items-center gap-3 px-3 py-2.5 hover:bg-muted/60"
+            title={`Abrir en una pestaña nueva: ${a.url}`}
+          >
+            <IconoEnlace tipo={a.tipo} />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium">{a.nombre}</p>
+              <p className="truncate text-sm font-medium group-hover:underline">{a.nombre}</p>
               <p className="truncate text-xs text-muted-foreground">
-                {mostrarCategoria && `${CATEGORIA_ARCHIVO_LABEL[a.categoria]} · `}
-                {nombreDe(a.subidoPorId)} · {fecha(a.fecha)} · {tamano(a.tamanoKb)}
+                {mostrarCategoria ? `${CATEGORIA_ARCHIVO_LABEL[a.categoria]} · ` : `${TIPO_ENLACE_LABEL[a.tipo]} · `}
+                {nombreDe(a.subidoPorId)} · {fecha(a.fecha)}
               </p>
             </div>
             {a.estado === "borrador" && (
@@ -79,9 +111,10 @@ export function ListaArchivos({
               </Badge>
             )}
             <VisibilidadBadge visibilidad={a.visibilidad} />
-          </li>
-        );
-      })}
+            <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" />
+          </a>
+        </li>
+      ))}
     </ul>
   );
 }

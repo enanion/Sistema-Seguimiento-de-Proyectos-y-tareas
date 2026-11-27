@@ -34,9 +34,14 @@ BIORG (consultora)
            │    └── Acta, participantes, archivos, tareas que surgieron, comentarios
            ├── Issues (lo que bloquea el avance)
            │    └── Definición del problema → evidencia → 5 porqués → causa raíz → acciones
-           └── Documentos, clasificados por tipo:
-                material del cliente · trabajo en curso · actas · entregables · evidencia
+           └── Documentos (enlaces a Google Drive), clasificados por tipo:
+                carpetas · material del cliente · trabajo en curso · actas · entregables · evidencia
 ```
+
+**Documentos en Drive.** Los archivos se quedan en Google Drive; la plataforma guarda el enlace
+y lo ordena por proyecto, objetivo, reunión, issue y tipo. Quién puede abrir cada archivo lo
+decide Drive, por eso cada proyecto tiene accesos rápidos a su carpeta interna y a su carpeta
+compartida con el cliente.
 
 **Interno o compartido.** Tareas, reuniones, issues, archivos y comentarios pueden marcarse
 como *Interno* (solo lo ve el equipo BIORG) o *Compartido con el cliente*. Reemplaza los
@@ -101,7 +106,8 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 - [x] **Línea de tiempo** del proyecto: reuniones, visitas, entregas, con acta, archivos y tareas.
 - [x] **Issues** con definición del problema (esperado vs. real, dónde, cuándo, cuánto, cómo se
       detectó), evidencia, 5 porqués, causa raíz y acciones. Avisos si falta evidencia o datos.
-- [x] **Documentos** clasificados por tipo, con estado (borrador / final).
+- [x] **Documentos como enlaces a Google Drive**, clasificados por tipo y estado, con accesos rápidos a las carpetas del proyecto.
+- [x] **Calendario** mensual de reuniones y vencimientos, con filtro por proyecto y "solo lo mío" (lista en el celular).
 - [x] **Interno / compartido** en tareas, reuniones, issues, archivos y comentarios.
 - [x] **Comentarios** en issues y reuniones.
 - [x] Vista **"Mis tareas"** con tabla tipo Excel y exportación a CSV.
@@ -111,7 +117,6 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 - [ ] Usuarios reales e invitaciones por email.
 - [x] Alta de **clientes** y **personas**, y alta y edición de **proyectos** con su **equipo**.
 - [x] Página **Equipo BIORG** para el administrador.
-- [ ] Subida y descarga real de archivos.
 - [ ] Publicación en Vercel.
 
 ### Etapa 2 — Más herramientas EOS

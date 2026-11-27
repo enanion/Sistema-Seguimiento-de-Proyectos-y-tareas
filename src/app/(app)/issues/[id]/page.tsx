@@ -4,7 +4,7 @@ import { AlertTriangleIcon, CheckCircle2Icon, LinkIcon } from "lucide-react";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Encabezado, EstadoIssueBadge, VisibilidadBadge } from "@/components/comunes";
 import { Comentarios, ListaArchivos, ListaTareas } from "@/components/bloques";
-import { DialogoNuevaTarea, DialogoSubirArchivo } from "@/components/formularios";
+import { DialogoNuevaTarea, DialogoAgregarEnlace } from "@/components/formularios";
 import { AnalisisEditor, CambiarEstadoIssue, DefinicionProblemaEditor } from "@/components/issue-editor";
 import {
   filtrarTareas,
@@ -139,16 +139,17 @@ export default async function IssuePage({ params }: PageProps<"/issues/[id]">) {
             bajada="Fotos, registros, planillas, reclamos o actas que muestren el problema."
             listo={evidencias.length > 0}
             accion={
-              <DialogoSubirArchivo
+              <DialogoAgregarEnlace
                 proyectoId={proyecto.id}
                 issueId={issue.id}
                 categoria="evidencia"
                 mostrarVisibilidad={interno && issue.visibilidad !== "interno"}
-                texto="Subir evidencia"
+                texto="Agregar evidencia"
+                categorias={["evidencia"]}
               />
             }
           >
-            <ListaArchivos archivos={evidencias} mostrarCategoria={false} vacio="Todavía no hay evidencia. Sin evidencia, el problema puede ser solo una impresión." />
+            <ListaArchivos archivos={evidencias} mostrarCategoria={false} vacio="Todavía no hay evidencia. Sin evidencia, el problema puede ser solo una impresión. Agregá el enlace a fotos, registros o planillas en Drive." />
           </Paso>
 
           <Paso

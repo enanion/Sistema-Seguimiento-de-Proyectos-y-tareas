@@ -1,4 +1,4 @@
-import type { DefinicionProblema } from "./types";
+import type { DefinicionProblema, TipoEnlace } from "./types";
 import type { EstadoTarea, Tarea } from "./types";
 
 const fmtFecha = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -32,8 +32,39 @@ export function iniciales(nombre: string): string {
   return nombre.split(" ").filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join("");
 }
 
-export function tamano(kb: number): string {
-  return kb >= 1024 ? `${(kb / 1024).toFixed(1)} MB` : `${kb} KB`;
+/** Deduce el tipo de enlace a partir de la dirección (Google Drive, Docs, Sheets, etc.). */
+export function tipoDeEnlace(url: string): TipoEnlace {
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return "web";
+  }
+  const host = u.hostname.replace(/^www\./, "");
+  const ruta = u.pathname;
+  if (host === "docs.google.com") {
+    if (ruta.startsWith("/document")) return "doc";
+    if (ruta.startsWith("/spreadsheets")) return "hoja";
+    if (ruta.startsWith("/presentation")) return "presentacion";
+    if (ruta.startsWith("/forms")) return "formulario";
+    return "drive";
+  }
+  if (host === "drive.google.com") {
+    if (ruta.includes("/folders/")) return "carpeta";
+    return "drive";
+  }
+  if (ruta.toLowerCase().endsWith(".pdf")) return "pdf";
+  return "web";
+}
+
+/** Solo se aceptan enlaces http(s); evita direcciones peligrosas como "javascript:". */
+export function enlaceValido(url: string): boolean {
+  try {
+    const u = new URL(url);
+    return u.protocol === "https:" || u.protocol === "http:";
+  } catch {
+    return false;
+  }
 }
 
 const fmtHora = new Intl.DateTimeFormat("es-AR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "America/Argentina/Buenos_Aires" });

@@ -330,3 +330,86 @@ export function opcionPersona(p: Persona): { id: string; nombre: string; detalle
 export function getProyectosDePersona(personaId: string): Proyecto[] {
   return db.proyectos.filter((p) => p.participanteIds.includes(personaId));
 }
+
+// ---------- Calendario ----------
+
+export type ItemCalendario = {
+  id: string;
+  fecha: string;
+  clase: "evento" | "tarea" | "objetivo";
+  titulo: string;
+  detalle: string;
+  href: string;
+  proyecto: string;
+  hecho: boolean;
+  vencido: boolean;
+  visibilidad: Visibilidad;
+};
+
+/** Reuniones, vencimientos de tareas y de objetivos entre dos fechas (inclusive), visibles para el usuario. */
+export function getItemsCalendario(
+  u: Persona,
+  desde: string,
+  hasta: string,
+  filtro: { proyectoId?: string; soloMios?: boolean } = {},
+): ItemCalendario[] {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const enRango = (f: string) => f >= desde && f <= hasta;
+  const proyectos = db.proyectos.filter((p) => puedeVerProyecto(u, p) && (!filtro.proyectoId || p.id === filtro.proyectoId));
+  const ids = new Set(proyectos.map((p) => p.id));
+  const nombreProyecto = (id: string) => proyectos.find((p) => p.id === id)?.nombre ?? "";
+  const items: ItemCalendario[] = [];
+
+  for (const e of db.eventos) {
+    if (!ids.has(e.proyectoId) || !enRango(e.fecha) || !puedeVerVisibilidad(u, e.visibilidad)) continue;
+    if (filtro.soloMios && !e.participanteIds.includes(u.id)) continue;
+    items.push({
+      id: e.id,
+      fecha: e.fecha,
+      clase: "evento",
+      titulo: e.titulo,
+      detalle: e.participanteIds.map(nombreDe).join(", "),
+      href: `/proyectos/${e.proyectoId}?tab=linea`,
+      proyecto: nombreProyecto(e.proyectoId),
+      hecho: e.fecha < hoy,
+      vencido: false,
+      visibilidad: e.visibilidad,
+    });
+  }
+  for (const t of db.tareas) {
+    if (!ids.has(t.proyectoId) || !enRango(t.fechaLimite) || !puedeVerVisibilidad(u, t.visibilidad)) continue;
+    if (filtro.soloMios && t.responsableId !== u.id) continue;
+    items.push({
+      id: t.id,
+      fecha: t.fechaLimite,
+      clase: "tarea",
+      titulo: t.titulo,
+      detalle: nombreDe(t.responsableId),
+      href: t.issueId ? `/issues/${t.issueId}` : `/proyectos/${t.proyectoId}`,
+      proyecto: nombreProyecto(t.proyectoId),
+      hecho: t.estado === "hecha",
+      vencido: t.estado !== "hecha" && t.fechaLimite < hoy,
+      visibilidad: t.visibilidad,
+    });
+  }
+  for (const o of db.objetivos) {
+    if (!ids.has(o.proyectoId) || !enRango(o.fechaLimite)) continue;
+    if (filtro.soloMios && o.responsableId !== u.id) continue;
+    const tareasObj = db.tareas.filter((t) => t.objetivoId === o.id);
+    const completo = tareasObj.length > 0 && tareasObj.every((t) => t.estado === "hecha");
+    items.push({
+      id: o.id,
+      fecha: o.fechaLimite,
+      clase: "objetivo",
+      titulo: o.titulo,
+      detalle: nombreDe(o.responsableId),
+      href: `/proyectos/${o.proyectoId}`,
+      proyecto: nombreProyecto(o.proyectoId),
+      hecho: completo,
+      vencido: !completo && o.fechaLimite < hoy,
+      visibilidad: "compartido",
+    });
+  }
+  const orden = { evento: 0, objetivo: 1, tarea: 2 };
+  return items.sort((a, b) => a.fecha.localeCompare(b.fecha) || orden[a.clase] - orden[b.clase]);
+}

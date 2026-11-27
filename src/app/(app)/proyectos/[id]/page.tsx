@@ -7,6 +7,7 @@ import {
   ClipboardListIcon,
   FlagIcon,
   HandshakeIcon,
+  LockIcon,
   MapPinIcon,
   PackageCheckIcon,
   PresentationIcon,
@@ -26,14 +27,14 @@ import {
   Vacio,
   VisibilidadBadge,
 } from "@/components/comunes";
-import { Comentarios, ListaArchivos, ListaTareas } from "@/components/bloques";
+import { Comentarios, IconoEnlace, ListaArchivos, ListaTareas } from "@/components/bloques";
 import { DialogoProyecto } from "@/components/formularios-admin";
 import {
   DialogoNuevaTarea,
   DialogoNuevoEvento,
   DialogoNuevoIssue,
   DialogoNuevoObjetivo,
-  DialogoSubirArchivo,
+  DialogoAgregarEnlace,
   type OpcionPersona,
 } from "@/components/formularios";
 import {
@@ -77,8 +78,12 @@ const ICONO_EVENTO: Record<TipoEvento, typeof CalendarIcon> = {
   otro: FlagIcon,
 };
 
-export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id]">) {
+const PESTANAS = ["objetivos", "linea", "issues", "documentos", "equipo"];
+
+export default async function ProyectoPage({ params, searchParams }: PageProps<"/proyectos/[id]">) {
   const { id } = await params;
+  const { tab } = await searchParams;
+  const pestana = typeof tab === "string" && PESTANAS.includes(tab) ? tab : "objetivos";
   const [usuario, proyecto] = await Promise.all([getUsuarioActual(), getProyecto(id)]);
   if (!proyecto) notFound();
 
@@ -94,6 +99,7 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
   const issues = getIssues(usuario, proyecto.id);
   const archivos = getArchivos(usuario, { proyectoId: proyecto.id });
   const issuesAbiertos = issues.filter((i) => i.estado !== "resuelto");
+  const carpetas = archivos.filter((a) => a.categoria === "carpeta");
   const opcionesTareas = tareas.filter((t) => t.estado !== "hecha").map((t) => ({ id: t.id, nombre: t.titulo }));
 
   return (
@@ -152,7 +158,26 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
         </CardContent>
       </Card>
 
-      <Tabs defaultValue="objetivos">
+      {carpetas.length > 0 && (
+        <div className="-mt-2 mb-6 flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">Carpetas en Drive:</span>
+          {carpetas.map((c) => (
+            <a
+              key={c.id}
+              href={c.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border bg-background px-3 py-1 text-sm hover:border-brand-teal-light hover:bg-accent"
+            >
+              <IconoEnlace tipo={c.tipo} className="size-4" />
+              {c.nombre}
+              {c.visibilidad === "interno" && <LockIcon className="size-3 text-muted-foreground" aria-label="Interno" />}
+            </a>
+          ))}
+        </div>
+      )}
+
+      <Tabs defaultValue={pestana}>
         <div className="-mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
           <TabsList>
             <TabsTrigger value="objetivos">Objetivos ({objetivos.length})</TabsTrigger>
@@ -240,16 +265,16 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
                     </div>
                     <div>
                       <div className="mb-2 flex items-center justify-between">
-                        <h3 className="text-sm font-semibold">Entregables y archivos</h3>
-                        <DialogoSubirArchivo
+                        <h3 className="text-sm font-semibold">Entregables y documentos</h3>
+                        <DialogoAgregarEnlace
                           proyectoId={proyecto.id}
                           objetivoId={o.id}
                           categoria="entregable"
                           mostrarVisibilidad={interno}
-                          texto="Subir"
+                          texto="Agregar"
                         />
                       </div>
-                      <ListaArchivos archivos={entregables} vacio="Sin archivos todavía." />
+                      <ListaArchivos archivos={entregables} vacio="Sin documentos todavía." />
                     </div>
                   </div>
                 </CardContent>
@@ -331,10 +356,21 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-sm text-muted-foreground">
               {interno
-                ? "Todos los archivos del proyecto. Los marcados como Interno no los ve el cliente."
-                : "Archivos compartidos del proyecto."}
+                ? "Enlaces a los documentos del proyecto en Drive, ordenados por tipo. Los marcados como Interno no los ve el cliente."
+                : "Enlaces a los documentos compartidos del proyecto."}
             </p>
-            <DialogoSubirArchivo proyectoId={proyecto.id} mostrarVisibilidad={interno} variante="default" />
+            <div className="flex gap-2">
+              {editable && (
+                <DialogoAgregarEnlace
+                  proyectoId={proyecto.id}
+                  categoria="carpeta"
+                  categorias={["carpeta"]}
+                  mostrarVisibilidad={interno}
+                  texto="Agregar carpeta"
+                />
+              )}
+              <DialogoAgregarEnlace proyectoId={proyecto.id} mostrarVisibilidad={interno} variante="default" texto="Agregar documento" />
+            </div>
           </div>
           {(Object.keys(CATEGORIA_ARCHIVO_LABEL) as CategoriaArchivo[]).map((cat) => {
             const lista = archivos.filter((a) => a.categoria === cat);
@@ -348,7 +384,7 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
               </section>
             );
           })}
-          {archivos.length === 0 && <Vacio>No hay archivos cargados.</Vacio>}
+          {archivos.length === 0 && <Vacio>No hay documentos cargados.</Vacio>}
         </TabsContent>
 
         {/* ---------- Equipo ---------- */}
@@ -477,16 +513,16 @@ function LineaDeTiempo({
                           <div className="grid gap-4 md:grid-cols-2">
                             <div>
                               <div className="mb-2 flex items-center justify-between">
-                                <h4 className="text-xs font-semibold text-muted-foreground uppercase">Archivos</h4>
-                                <DialogoSubirArchivo
+                                <h4 className="text-xs font-semibold text-muted-foreground uppercase">Documentos</h4>
+                                <DialogoAgregarEnlace
                                   proyectoId={proyectoId}
                                   eventoId={e.id}
                                   categoria="acta"
                                   mostrarVisibilidad={esBiorg(usuario)}
-                                  texto="Subir"
+                                  texto="Agregar"
                                 />
                               </div>
-                              <ListaArchivos archivos={archivos} vacio="Sin archivos." />
+                              <ListaArchivos archivos={archivos} vacio="Sin documentos." />
                             </div>
                             <div>
                               <div className="mb-2 flex items-center justify-between">

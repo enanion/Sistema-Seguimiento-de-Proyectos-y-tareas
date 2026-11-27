@@ -9,12 +9,13 @@ con acceso por persona según su rol. El plan completo está en [`PLAN.md`](PLAN
 Funciona con **datos de ejemplo** mientras se conecta Supabase:
 
 - **Inicio:** resumen de tus tareas, avance de cada proyecto e issues abiertos.
+- **Calendario:** reuniones, visitas y vencimientos del mes, con filtros.
 - **Mis tareas:** tabla tipo Excel (AG Grid) con búsqueda, filtros, cambio de estado y exportación a CSV.
 - **Proyecto:**
   - *Objetivos* con su plazo, tareas, entregables y bloqueos.
   - *Línea de tiempo* de reuniones, visitas y entregas, con acta, archivos, tareas y comentarios.
   - *Issues* con definición del problema, evidencia, 5 porqués, causa raíz y acciones.
-  - *Documentos* clasificados (material del cliente, trabajo en curso, actas, entregables, evidencia).
+  - *Documentos*: enlaces a Google Drive clasificados (carpetas, material del cliente, trabajo en curso, actas, entregables, evidencia), con accesos rápidos a las carpetas del proyecto.
   - *Equipo* BIORG y del cliente.
 - **Issues:** todos los problemas abiertos, para la reunión semanal.
 - **Clientes:** el administrador crea clientes; en cada cliente se cargan personas y proyectos con su equipo.
@@ -24,14 +25,15 @@ Funciona con **datos de ejemplo** mientras se conecta Supabase:
   ver la aplicación como cada persona (consultor, directivo, integrante) y comprobar qué ve cada una.
 
 Los cambios de la demo se guardan en memoria y se pierden al reiniciar el servidor.
-Al subir un archivo se registra su nombre y clasificación; el contenido se guarda cuando se conecte Supabase.
+Los enlaces de los datos de ejemplo son ficticios y no abren documentos reales.
 
 ## Tecnología
 
 - [Next.js 16](https://nextjs.org) + TypeScript
 - [shadcn/ui](https://ui.shadcn.com) para botones, formularios, menús y ventanas
 - [AG Grid Community](https://www.ag-grid.com) para las tablas
-- [Supabase](https://supabase.com) para base de datos, usuarios y archivos (próximo paso)
+- [Supabase](https://supabase.com) para base de datos y usuarios (próximo paso)
+- Google Drive para los archivos: la plataforma guarda y ordena los enlaces
 - [Vercel](https://vercel.com) para publicar
 
 ## Cómo correrla en una computadora

@@ -2,6 +2,7 @@
 
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { enlaceValido, tipoDeEnlace } from "@/lib/formato";
 import {
   COOKIE_USUARIO_DEMO,
   emailEnUso,
@@ -26,9 +27,9 @@ import {
   ESTADO_ISSUE_LABEL,
   ESTADO_PROYECTO_LABEL,
   ORIGEN_PROBLEMA_LABEL,
+  TIPO_ENLACE_LABEL,
   TIPO_EVENTO_LABEL,
   esBiorg,
-  type Archivo,
   type CategoriaArchivo,
   type DefinicionProblema,
   type EstadoIssue,
@@ -246,32 +247,22 @@ export async function cambiarEstadoIssue(issueId: string, estado: EstadoIssue): 
   return listo();
 }
 
-// ---------- Archivos ----------
+// ---------- Documentos (enlaces) ----------
 
-function tipoArchivo(nombre: string): Archivo["tipo"] {
-  const ext = nombre.split(".").pop()?.toLowerCase() ?? "";
-  if (ext === "pdf") return "pdf";
-  if (["doc", "docx", "odt"].includes(ext)) return "word";
-  if (["xls", "xlsx", "csv", "ods"].includes(ext)) return "excel";
-  if (["html", "htm"].includes(ext)) return "html";
-  if (["jpg", "jpeg", "png", "gif", "webp", "heic"].includes(ext)) return "imagen";
-  return "otro";
-}
-
-/**
- * Demo: registra el archivo (nombre, tamaño y clasificación) sin guardar su contenido.
- * Al conectar Supabase, el contenido se sube a Storage.
- */
-export async function registrarArchivo(fd: FormData): Promise<Resultado> {
+/** Agrega un enlace a un documento o carpeta (Google Drive u otro lugar). */
+export async function agregarEnlace(fd: FormData): Promise<Resultado> {
   const u = await getUsuarioActual();
   const p = getProyectoSinControl(texto(fd, "proyectoId"));
   if (!p || !puedeVerProyecto(u, p)) return { error: "Proyecto no encontrado" };
 
-  const nombre = texto(fd, "nombre").slice(0, 200);
-  const tamanoBytes = Number(texto(fd, "tamanoBytes")) || 0;
-  if (!nombre) return { error: "Elegí un archivo" };
+  const url = texto(fd, "url");
+  if (!enlaceValido(url)) return { error: "Pegá un enlace válido (que empiece con https://)" };
+  const tipo = tipoDeEnlace(url);
+  const nombre = (texto(fd, "nombre") || TIPO_ENLACE_LABEL[tipo]).slice(0, 200);
+
   const categoria = texto(fd, "categoria") as CategoriaArchivo;
-  if (!(categoria in CATEGORIA_ARCHIVO_LABEL)) return { error: "Elegí qué tipo de archivo es" };
+  if (!(categoria in CATEGORIA_ARCHIVO_LABEL)) return { error: "Elegí qué tipo de documento es" };
+  if (categoria === "carpeta" && !puedeEditarProyecto(u, p)) return { error: "No tenés permiso para cambiar las carpetas del proyecto" };
 
   const issueId = texto(fd, "issueId") || undefined;
   const objetivoId = texto(fd, "objetivoId") || undefined;
@@ -282,8 +273,8 @@ export async function registrarArchivo(fd: FormData): Promise<Resultado> {
   escribir.archivo({
     proyectoId: p.id,
     nombre,
-    tipo: tipoArchivo(nombre),
-    tamanoKb: Math.max(1, Math.round(tamanoBytes / 1024)),
+    url,
+    tipo,
     subidoPorId: u.id,
     fecha: hoy(),
     categoria,
