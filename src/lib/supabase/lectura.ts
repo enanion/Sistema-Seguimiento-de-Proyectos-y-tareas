@@ -67,6 +67,8 @@ export async function cargarTablas(sb: SupabaseClient): Promise<Tablas> {
         rol: f.rol as Persona["rol"],
         clienteId: opc(f.cliente_id) ?? null,
         puesto: opc(f.puesto),
+        emoji: opc(f.emoji),
+        color: opc(f.color) as Persona["color"],
       }),
     ),
     clientes: clientes.map((f): Cliente => ({ id: txt(f.id), nombre: txt(f.nombre), rubro: txt(f.rubro) })),

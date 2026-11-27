@@ -516,3 +516,13 @@ function eliminarEnMemoria(tipo: TipoEliminable, id: string) {
     }
   }
 }
+
+/** Avatar de la propia persona (emoji y color). Va con la clave secreta: la acción ya verificó que es uno mismo. */
+export async function editarPerfil(id: string, c: Pick<Persona, "emoji" | "color">) {
+  if (MODO_DEMO) return enMemoria(ejemplo.personas, id, c);
+  const r = await supabaseAdmin().from("personas").update({ emoji: c.emoji ?? null, color: c.color ?? null }).eq("id", id);
+  if (r.error) {
+    if (r.error.message.includes("column")) throw new Error("Falta actualizar la base de datos: corré la migración 0003_avatar.sql en Supabase.");
+    throw new Error(`No se pudo guardar tu perfil: ${r.error.message}`);
+  }
+}

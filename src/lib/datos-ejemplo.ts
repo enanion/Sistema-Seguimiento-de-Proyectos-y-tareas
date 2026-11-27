@@ -16,14 +16,14 @@ import { tipoDeEnlace } from "./formato";
 
 export const personas: Persona[] = [
   // Equipo BIORG
-  { id: "p-admin", nombre: "Ana Ferreyra", email: "ana@biorg.demo", rol: "admin", clienteId: null, puesto: "Directora" },
-  { id: "p-cons1", nombre: "Martín Ríos", email: "martin@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultor EOS" },
-  { id: "p-cons2", nombre: "Sofía Medina", email: "sofia@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultora de procesos" },
+  { id: "p-admin", nombre: "Ana Ferreyra", email: "ana@biorg.demo", rol: "admin", clienteId: null, puesto: "Directora", emoji: "🌻", color: "amarillo" },
+  { id: "p-cons1", nombre: "Martín Ríos", email: "martin@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultor EOS", emoji: "🧭", color: "azul" },
+  { id: "p-cons2", nombre: "Sofía Medina", email: "sofia@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultora de procesos", emoji: "🌱", color: "verde" },
   { id: "p-cons3", nombre: "Pablo Quiroga", email: "pablo@biorg.demo", rol: "consultor", clienteId: null, puesto: "Consultor de calidad" },
 
   // Cliente 1: Metalúrgica Del Litoral
-  { id: "p-c1-1", nombre: "Jorge Paredes", email: "jorge@metlitoral.demo", rol: "directivo", clienteId: "c-1", puesto: "Gerente general" },
-  { id: "p-c1-2", nombre: "Carla Benítez", email: "carla@metlitoral.demo", rol: "integrante", clienteId: "c-1", puesto: "Jefa de producción" },
+  { id: "p-c1-1", nombre: "Jorge Paredes", email: "jorge@metlitoral.demo", rol: "directivo", clienteId: "c-1", puesto: "Gerente general", emoji: "🛠️", color: "naranja" },
+  { id: "p-c1-2", nombre: "Carla Benítez", email: "carla@metlitoral.demo", rol: "integrante", clienteId: "c-1", puesto: "Jefa de producción", emoji: "⚡", color: "violeta" },
   { id: "p-c1-3", nombre: "Diego Acosta", email: "diego@metlitoral.demo", rol: "integrante", clienteId: "c-1", puesto: "Responsable de calidad" },
   { id: "p-c1-4", nombre: "Lucía Romero", email: "lucia@metlitoral.demo", rol: "integrante", clienteId: "c-1", puesto: "Administración" },
 

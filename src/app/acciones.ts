@@ -33,6 +33,7 @@ import {
 } from "@/lib/datos";
 import {
   CATEGORIA_ARCHIVO_LABEL,
+  COLORES_AVATAR,
   ESTADO_ISSUE_LABEL,
   ESTADO_PROYECTO_LABEL,
   ORIGEN_PROBLEMA_LABEL,
@@ -40,6 +41,7 @@ import {
   TIPO_EVENTO_LABEL,
   esBiorg,
   type CategoriaArchivo,
+  type ColorAvatar,
   type DefinicionProblema,
   type EstadoIssue,
   type EstadoProyecto,
@@ -552,6 +554,20 @@ async function editarPersona_(fd: FormData): Promise<Resultado> {
   return listo();
 }
 
+/** Cada persona elige su propio avatar: un emoji (opcional) y un color. */
+async function guardarPerfil_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const emoji = texto(fd, "emoji");
+  const color = texto(fd, "color");
+  if (emoji) {
+    const grafemas = [...new Intl.Segmenter("es", { granularity: "grapheme" }).segment(emoji)];
+    if (grafemas.length !== 1 || emoji.length > 16 || /[\p{L}\p{N}]/u.test(emoji)) return { error: "Elegí un solo emoji" };
+  }
+  if (color && !(COLORES_AVATAR as readonly string[]).includes(color)) return { error: "Elegí un color" };
+  await E.editarPerfil(u.id, { emoji: emoji || undefined, color: (color || undefined) as ColorAvatar | undefined });
+  return listo();
+}
+
 // ---------- Eliminación ----------
 
 async function eliminar_(tipo: TipoEliminable, id: string): Promise<Resultado> {
@@ -705,4 +721,7 @@ export async function editarPersona(...a: Parameters<typeof editarPersona_>) {
 }
 export async function eliminar(...a: Parameters<typeof eliminar_>) {
   return envolver(eliminar_)(...a);
+}
+export async function guardarPerfil(...a: Parameters<typeof guardarPerfil_>) {
+  return envolver(guardarPerfil_)(...a);
 }

@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useTransition } from "react";
+import { useState, useTransition } from "react";
 import {
   AlertTriangleIcon,
   Building2Icon,
@@ -11,6 +11,7 @@ import {
   ChevronsUpDownIcon,
   KeyRoundIcon,
   LogOutIcon,
+  SmileIcon,
   FolderKanbanIcon,
   HomeIcon,
   ListChecksIcon,
@@ -40,6 +41,8 @@ import {
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cambiarUsuarioDemo } from "@/app/acciones";
 import { cerrarSesion } from "@/app/acciones-sesion";
+import { DialogoPerfil } from "@/components/perfil";
+import { claseFondoAvatar } from "@/components/comunes";
 import { iniciales } from "@/lib/formato";
 import { ROL_LABEL, type Cliente, type Persona } from "@/lib/types";
 
@@ -142,18 +145,33 @@ export function SidebarCargando() {
   );
 }
 
+/** Avatar del menú: el emoji y color elegidos, o las iniciales sobre el verde de la marca. */
+function AvatarUsuario({ usuario }: { usuario: Persona }) {
+  return (
+    <Avatar className="size-8 rounded-lg">
+      <AvatarFallback
+        className={
+          usuario.emoji || usuario.color
+            ? `rounded-lg text-base ${claseFondoAvatar(usuario.color)}`
+            : "rounded-lg bg-brand-teal text-xs font-semibold text-white"
+        }
+      >
+        {usuario.emoji ?? iniciales(usuario.nombre)}
+      </AvatarFallback>
+    </Avatar>
+  );
+}
+
 function MenuCuenta({ usuario }: { usuario: Persona }) {
+  const [perfil, setPerfil] = useState(false);
   return (
     <SidebarMenu>
+      <DialogoPerfil key={`${usuario.emoji}-${usuario.color}`} usuario={usuario} abierto={perfil} onAbiertoChange={setPerfil} />
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent">
-              <Avatar className="size-8 rounded-lg">
-                <AvatarFallback className="rounded-lg bg-brand-teal text-xs font-semibold text-white">
-                  {iniciales(usuario.nombre)}
-                </AvatarFallback>
-              </Avatar>
+              <AvatarUsuario usuario={usuario} />
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium text-white">{usuario.nombre}</span>
                 <span className="truncate text-xs text-sidebar-foreground/70">{ROL_LABEL[usuario.rol]}</span>
@@ -167,6 +185,9 @@ function MenuCuenta({ usuario }: { usuario: Persona }) {
               <span className="block truncate text-xs text-muted-foreground">{usuario.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setPerfil(true)}>
+              <SmileIcon /> Mi perfil
+            </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/nueva-contrasena">
                 <KeyRoundIcon /> Cambiar contraseña
@@ -185,20 +206,18 @@ function MenuCuenta({ usuario }: { usuario: Persona }) {
 /** Solo para la demo: permite ver la app como cada persona y comprobar los permisos. */
 function SelectorUsuarioDemo({ usuario, personas }: { usuario: Persona; personas: Persona[] }) {
   const [pendiente, start] = useTransition();
+  const [perfil, setPerfil] = useState(false);
   const biorg = personas.filter((p) => p.clienteId === null);
   const deClientes = personas.filter((p) => p.clienteId !== null);
 
   return (
     <SidebarMenu>
+      <DialogoPerfil key={`${usuario.id}-${usuario.emoji}-${usuario.color}`} usuario={usuario} abierto={perfil} onAbiertoChange={setPerfil} />
       <SidebarMenuItem>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton size="lg" className="data-[state=open]:bg-sidebar-accent" disabled={pendiente}>
-              <Avatar className="size-8 rounded-lg">
-                <AvatarFallback className="rounded-lg bg-brand-teal text-xs font-semibold text-white">
-                  {iniciales(usuario.nombre)}
-                </AvatarFallback>
-              </Avatar>
+              <AvatarUsuario usuario={usuario} />
               <span className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium text-white">{usuario.nombre}</span>
                 <span className="truncate text-xs text-sidebar-foreground/70">{ROL_LABEL[usuario.rol]}</span>
@@ -207,6 +226,10 @@ function SelectorUsuarioDemo({ usuario, personas }: { usuario: Persona; personas
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="max-h-[70vh] w-72 overflow-y-auto">
+            <DropdownMenuItem onSelect={() => setPerfil(true)}>
+              <SmileIcon /> Mi perfil
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">
               Demo: ver la app como…
             </DropdownMenuLabel>

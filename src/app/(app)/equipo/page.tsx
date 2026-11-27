@@ -33,7 +33,7 @@ export default async function EquipoPage() {
               return (
                 <li key={p.id} className="flex flex-col gap-2 py-3 sm:flex-row sm:items-center">
                   <div className="flex min-w-0 flex-1 items-center gap-3">
-                    <AvatarPersona nombre={p.nombre} className="size-9" />
+                    <AvatarPersona nombre={p.nombre} emoji={p.emoji} color={p.color} className="size-9" />
                     <div className="min-w-0">
                       <p className="truncate font-medium">{p.nombre}</p>
                       <p className="truncate text-xs text-muted-foreground">

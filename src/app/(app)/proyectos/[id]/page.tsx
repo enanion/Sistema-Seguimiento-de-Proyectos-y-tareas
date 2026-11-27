@@ -50,6 +50,7 @@ import {
   getPersonas,
   getProyecto,
   getUsuarioActual,
+  avatarDe,
   nombreDe,
   opcionPersona,
   puedeEditarProyecto,
@@ -455,7 +456,7 @@ function PasoIssue({ hecho, texto }: { hecho: boolean; texto: string }) {
 function PersonaFila({ persona }: { persona: Persona }) {
   return (
     <li className="flex items-center gap-3">
-      <AvatarPersona nombre={persona.nombre} className="size-9" />
+      <AvatarPersona nombre={persona.nombre} emoji={persona.emoji} color={persona.color} className="size-9" />
       <div className="min-w-0">
         <p className="truncate font-medium">{persona.nombre}</p>
         <p className="truncate text-xs text-muted-foreground">
@@ -515,7 +516,7 @@ function LineaDeTiempo({
                           <CardAction className="flex items-center gap-2">
                             <span className="hidden -space-x-2 sm:flex">
                               {e.participanteIds.slice(0, 5).map((pid) => (
-                                <AvatarPersona key={pid} nombre={nombreDe(pid)} className="ring-2 ring-card" />
+                                <AvatarPersona key={pid} {...avatarDe(pid)} className="ring-2 ring-card" />
                               ))}
                             </span>
                             {editable && (

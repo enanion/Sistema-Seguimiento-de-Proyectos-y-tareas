@@ -104,6 +104,12 @@ export function getPersona(id: string): Persona | undefined {
 
 export const nombreDe = (id: string) => getPersona(id)?.nombre ?? "—";
 
+/** Datos para mostrar el avatar de una persona por su id. */
+export function avatarDe(id: string): { nombre: string; emoji?: string; color?: Persona["color"] } {
+  const p = getPersona(id);
+  return { nombre: p?.nombre ?? "—", emoji: p?.emoji, color: p?.color };
+}
+
 // ---------- Reglas de visibilidad ----------
 //   admin       → todo.
 //   consultor   → los proyectos de cuyo equipo forma parte.

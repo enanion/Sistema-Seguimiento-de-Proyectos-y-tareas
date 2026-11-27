@@ -21,7 +21,13 @@ export type Persona = {
   /** Cliente al que pertenece. Vacío para el equipo de BIORG. */
   clienteId: string | null;
   puesto?: string;
+  /** Avatar elegido por la persona: un emoji y un color de fondo. Sin emoji, se muestran sus iniciales. */
+  emoji?: string;
+  color?: ColorAvatar;
 };
+
+export const COLORES_AVATAR = ["verde", "azul", "celeste", "violeta", "rosa", "naranja", "amarillo", "gris"] as const;
+export type ColorAvatar = (typeof COLORES_AVATAR)[number];
 
 export type Cliente = {
   id: string;

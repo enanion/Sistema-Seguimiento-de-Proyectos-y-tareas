@@ -10,6 +10,7 @@ import {
   ESTADO_TAREA_LABEL,
   type EstadoIssue,
   type EstadoProyecto,
+  type ColorAvatar,
   type EstadoTarea,
   type Visibilidad,
 } from "@/lib/types";
@@ -84,11 +85,38 @@ export function BarraProgreso({ valor, className }: { valor: number; className?:
   );
 }
 
-export function AvatarPersona({ nombre, className }: { nombre: string; className?: string }) {
+const FONDO_AVATAR: Record<ColorAvatar, string> = {
+  verde: "bg-emerald-100 text-emerald-900 dark:bg-emerald-900 dark:text-emerald-100",
+  azul: "bg-blue-100 text-blue-900 dark:bg-blue-900 dark:text-blue-100",
+  celeste: "bg-sky-100 text-sky-900 dark:bg-sky-900 dark:text-sky-100",
+  violeta: "bg-violet-100 text-violet-900 dark:bg-violet-900 dark:text-violet-100",
+  rosa: "bg-rose-100 text-rose-900 dark:bg-rose-900 dark:text-rose-100",
+  naranja: "bg-orange-100 text-orange-900 dark:bg-orange-900 dark:text-orange-100",
+  amarillo: "bg-amber-100 text-amber-900 dark:bg-amber-900 dark:text-amber-100",
+  gris: "bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100",
+};
+
+export function claseFondoAvatar(color?: ColorAvatar) {
+  return color ? FONDO_AVATAR[color] : "bg-secondary text-brand-navy dark:text-foreground";
+}
+
+/** Avatar de una persona: su emoji (si eligió uno) o sus iniciales, sobre su color. */
+export function AvatarPersona({
+  nombre,
+  emoji,
+  color,
+  className,
+}: {
+  nombre: string;
+  emoji?: string;
+  color?: ColorAvatar;
+  className?: string;
+}) {
   return (
     <Avatar className={cn("size-7", className)} title={nombre}>
-      <AvatarFallback className="bg-secondary text-[0.7rem] font-semibold text-brand-navy dark:text-foreground">
-        {iniciales(nombre)}
+      <AvatarFallback className={cn("font-semibold", emoji ? "text-[1.05em] leading-none" : "text-[0.7rem]", claseFondoAvatar(color))}>
+        {emoji ? <span aria-hidden>{emoji}</span> : iniciales(nombre)}
+        {emoji && <span className="sr-only">{nombre}</span>}
       </AvatarFallback>
     </Avatar>
   );

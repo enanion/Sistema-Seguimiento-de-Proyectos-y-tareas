@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: PageProps<"/clientes/[id]">) 
 function FilaPersona({ persona, mostrarEmail, usuarioId }: { persona: Persona; mostrarEmail: boolean; usuarioId: string }) {
   return (
     <li className="flex items-center gap-3">
-      <AvatarPersona nombre={persona.nombre} className="size-8" />
+      <AvatarPersona nombre={persona.nombre} emoji={persona.emoji} color={persona.color} className="size-8" />
       <div className="min-w-0">
         <p className="truncate text-sm font-medium">{persona.nombre}</p>
         <p className="truncate text-xs text-muted-foreground">

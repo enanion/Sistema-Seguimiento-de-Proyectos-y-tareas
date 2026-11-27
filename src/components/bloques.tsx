@@ -15,7 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { AvatarPersona, EstadoTareaBadge, Vacio, VisibilidadBadge } from "@/components/comunes";
 import { CheckTarea, FormComentario, type OpcionPersona } from "@/components/formularios";
 import { BotonEliminar, EditarEnlace, EditarTarea } from "@/components/edicion";
-import { getComentarios, nombreDe } from "@/lib/datos";
+import { avatarDe, getComentarios, nombreDe } from "@/lib/datos";
 import { fecha, fechaHora } from "@/lib/formato";
 import {
   CATEGORIA_ARCHIVO_LABEL,
@@ -56,7 +56,7 @@ export function ListaTareas({
             </p>
           </div>
           <VisibilidadBadge visibilidad={t.visibilidad} className="hidden sm:inline-flex" />
-          <AvatarPersona nombre={nombreDe(t.responsableId)} className="hidden sm:flex" />
+          <AvatarPersona {...avatarDe(t.responsableId)} className="hidden sm:flex" />
           <EstadoTareaBadge estado={t.estado} fechaLimite={t.fechaLimite} />
           {editable && personas.length > 0 && (
             <span className="-my-1 flex shrink-0">
@@ -170,7 +170,7 @@ export function Comentarios({
                   : "flex gap-3 rounded-lg border bg-background p-3"
               }
             >
-              <AvatarPersona nombre={nombreDe(c.autorId)} />
+              <AvatarPersona {...avatarDe(c.autorId)} />
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">{nombreDe(c.autorId)}</span>
