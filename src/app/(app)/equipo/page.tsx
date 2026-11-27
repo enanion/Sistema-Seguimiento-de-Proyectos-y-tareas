@@ -4,6 +4,7 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { AvatarPersona, Encabezado } from "@/components/comunes";
 import { DialogoNuevaPersona } from "@/components/formularios-admin";
 import { BotonEnlaceAcceso } from "@/components/enlace-acceso";
+import { BotonEliminar, EditarPersona } from "@/components/edicion";
 import { getPersonas, getProyectosDePersona, getUsuarioActual } from "@/lib/datos";
 import { ROL_LABEL, esBiorg } from "@/lib/types";
 
@@ -43,7 +44,18 @@ export default async function EquipoPage() {
                   <p className="text-xs text-muted-foreground sm:max-w-[45%] sm:text-right">
                     {proyectos.length ? proyectos.join(" · ") : "Sin proyectos asignados"}
                   </p>
-                  <BotonEnlaceAcceso personaId={p.id} nombre={p.nombre} />
+                  <div className="flex shrink-0">
+                    <BotonEnlaceAcceso personaId={p.id} nombre={p.nombre} />
+                    <EditarPersona persona={p} esUnoMismo={p.id === usuario.id} />
+                    {p.id !== usuario.id && (
+                      <BotonEliminar
+                        tipo="persona"
+                        id={p.id}
+                        nombre={p.nombre}
+                        advertencia="Ya no va a poder entrar a la plataforma. Sale de los equipos de proyecto y sus tareas quedan sin responsable."
+                      />
+                    )}
+                  </div>
                 </li>
               );
             })}

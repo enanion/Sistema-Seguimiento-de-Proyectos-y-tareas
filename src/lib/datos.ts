@@ -417,3 +417,11 @@ export function getItemsCalendario(
   const orden = { evento: 0, objetivo: 1, tarea: 2 };
   return items.sort((a, b) => a.fecha.localeCompare(b.fecha) || orden[a.clase] - orden[b.clase]);
 }
+
+export function getArchivo(id: string): Archivo | undefined {
+  return db().archivos.find((a) => a.id === id);
+}
+
+export function getComentario(id: string): Comentario | undefined {
+  return db().comentarios.find((c) => c.id === id);
+}

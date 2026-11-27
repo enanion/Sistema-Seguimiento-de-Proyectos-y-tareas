@@ -117,7 +117,8 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 - [x] Invitaciones con enlace de acceso para compartir por WhatsApp o email (sin depender del envío de emails).
 - [x] Alta de **clientes** y **personas**, y alta y edición de **proyectos** con su **equipo**.
 - [x] Página **Equipo BIORG** para el administrador.
-- [ ] Publicación en Vercel.
+- [x] **Editar y eliminar** personas, clientes, proyectos, objetivos, tareas, reuniones, documentos, issues y comentarios (con confirmación).
+- [x] Publicación en Vercel.
 
 ### Etapa 2 — Más herramientas EOS
 

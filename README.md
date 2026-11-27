@@ -21,6 +21,7 @@ Con Supabase configurado, cada persona entra con su usuario y los datos se guard
 - **Clientes:** el administrador crea clientes; en cada cliente se cargan personas y proyectos con su equipo.
 - **Equipo BIORG:** el administrador suma consultores.
 - **Interno / compartido:** lo interno solo lo ve el equipo BIORG.
+- **Editar y eliminar:** lápiz y tacho en cada elemento, según los permisos de cada persona; eliminar pide confirmación.
 - **Permisos por rol:** abajo a la izquierda hay un selector *"Demo: ver la app como…"* para
   ver la aplicación como cada persona (consultor, directivo, integrante) y comprobar qué ve cada una.
 

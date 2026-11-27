@@ -5,16 +5,22 @@ import { unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { enlaceValido, tipoDeEnlace } from "@/lib/formato";
 import * as E from "@/lib/escritura";
+import type { TipoEliminable } from "@/lib/escritura";
 import {
   COOKIE_USUARIO_DEMO,
   conDatos,
   emailEnUso,
   modoDemo,
+  getArchivo,
   getClienteSinControl,
+  getComentario,
+  getEvento,
   getIssueSinControl,
   getObjetivo,
   getPersona,
+  getPersonas,
   getProyectoSinControl,
+  getProyectosVisibles,
   getTarea,
   getUsuarioActual,
   proyectoDeEntidad,
@@ -417,6 +423,196 @@ async function generarEnlaceAcceso_(personaId: string): Promise<Resultado & { en
   return { ok: true, enlace: await E.enlaceDeAcceso(p.email, await origen()) };
 }
 
+// ---------- Edición ----------
+
+/** Quién puede editar o dar de baja a una persona: la gente de un cliente, quien gestiona ese cliente; el equipo BIORG, el admin. */
+function puedeGestionarPersona(u: Persona, p: Persona): boolean {
+  return p.clienteId ? puedeGestionarCliente(u, p.clienteId) : u.rol === "admin";
+}
+
+function proyectoEditable(u: Persona, proyectoId: string): Proyecto | undefined {
+  const p = getProyectoSinControl(proyectoId);
+  return p && puedeEditarProyecto(u, p) ? p : undefined;
+}
+
+async function editarTarea_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const t = getTarea(texto(fd, "id"));
+  const p = t && proyectoEditable(u, t.proyectoId);
+  if (!t || !p || !puedeVerVisibilidad(u, t.visibilidad)) return { error: "No tenés permiso para editar esta tarea" };
+  const titulo = texto(fd, "titulo");
+  const responsableId = texto(fd, "responsableId");
+  const fechaLimite = texto(fd, "fechaLimite");
+  if (!titulo) return { error: "Escribí qué hay que hacer" };
+  if (!delEquipo(p, responsableId)) return { error: "Elegí un responsable del equipo" };
+  if (!FECHA.test(fechaLimite)) return { error: "Elegí una fecha límite" };
+  await E.editarTarea(t.id, { titulo, responsableId, fechaLimite, visibilidad: visibilidadPara(u, texto(fd, "visibilidad")) });
+  return listo();
+}
+
+async function editarObjetivo_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const o = getObjetivo(texto(fd, "id"));
+  const p = o && proyectoEditable(u, o.proyectoId);
+  if (!o || !p) return { error: "No tenés permiso para editar este objetivo" };
+  const titulo = texto(fd, "titulo");
+  const responsableId = texto(fd, "responsableId");
+  const fechaInicio = texto(fd, "fechaInicio");
+  const fechaLimite = texto(fd, "fechaLimite");
+  if (!titulo) return { error: "Escribí el objetivo" };
+  if (!delEquipo(p, responsableId)) return { error: "Elegí un responsable del equipo" };
+  if (!FECHA.test(fechaInicio) || !FECHA.test(fechaLimite)) return { error: "Elegí las fechas de inicio y límite" };
+  if (fechaLimite < fechaInicio) return { error: "La fecha límite no puede ser anterior al inicio" };
+  await E.editarObjetivo(o.id, { titulo, descripcion: texto(fd, "descripcion"), responsableId, fechaInicio, fechaLimite });
+  return listo();
+}
+
+async function editarEvento_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const e = getEvento(texto(fd, "id"));
+  const p = e && proyectoEditable(u, e.proyectoId);
+  if (!e || !p || !puedeVerVisibilidad(u, e.visibilidad)) return { error: "No tenés permiso para editar este registro" };
+  const tipo = texto(fd, "tipo") as TipoEvento;
+  const titulo = texto(fd, "titulo");
+  const fecha = texto(fd, "fecha");
+  if (!(tipo in TIPO_EVENTO_LABEL)) return { error: "Elegí el tipo" };
+  if (!titulo) return { error: "Escribí un título" };
+  if (!FECHA.test(fecha)) return { error: "Elegí la fecha" };
+  await E.editarEvento(e.id, {
+    tipo,
+    titulo,
+    fecha,
+    resumen: texto(fd, "resumen"),
+    visibilidad: visibilidadPara(u, texto(fd, "visibilidad")),
+    participanteIds: fd.getAll("participanteIds").map(String).filter((id) => delEquipo(p, id)),
+  });
+  return listo();
+}
+
+async function editarEnlace_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const a = getArchivo(texto(fd, "id"));
+  const p = a && getProyectoSinControl(a.proyectoId);
+  if (!a || !p || !puedeVerProyecto(u, p) || !puedeVerVisibilidad(u, a.visibilidad)) return { error: "Documento no encontrado" };
+  if (!puedeEditarProyecto(u, p) && a.subidoPorId !== u.id) return { error: "Solo podés editar los documentos que agregaste" };
+  const url = texto(fd, "url");
+  if (!enlaceValido(url)) return { error: "Pegá un enlace válido (que empiece con https://)" };
+  const categoria = texto(fd, "categoria") as CategoriaArchivo;
+  if (!(categoria in CATEGORIA_ARCHIVO_LABEL)) return { error: "Elegí qué tipo de documento es" };
+  if (categoria === "carpeta" && !puedeEditarProyecto(u, p)) return { error: "No tenés permiso para cambiar las carpetas del proyecto" };
+  const tipo = tipoDeEnlace(url);
+  await E.editarArchivo(a.id, {
+    nombre: (texto(fd, "nombre") || TIPO_ENLACE_LABEL[tipo]).slice(0, 200),
+    url,
+    tipo,
+    categoria,
+    estado: texto(fd, "estado") === "borrador" ? "borrador" : "final",
+    visibilidad: visibilidadPara(u, texto(fd, "visibilidad")),
+  });
+  return listo();
+}
+
+async function editarIssue_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const i = getIssueSinControl(texto(fd, "id"));
+  const p = i && getProyectoSinControl(i.proyectoId);
+  if (!i || !p || !puedeEditarIssue(u, i)) return { error: "No tenés permiso para editar este issue" };
+  const titulo = texto(fd, "titulo");
+  const responsableId = texto(fd, "responsableId");
+  if (!titulo) return { error: "Escribí un título" };
+  if (!delEquipo(p, responsableId)) return { error: "Elegí un responsable del equipo" };
+  await E.editarIssue(i.id, { titulo, responsableId, visibilidad: visibilidadPara(u, texto(fd, "visibilidad")) });
+  return listo();
+}
+
+async function editarCliente_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const c = getClienteSinControl(texto(fd, "id"));
+  if (!c || u.rol !== "admin") return { error: "Solo el administrador puede editar clientes" };
+  const nombre = texto(fd, "nombre");
+  if (!nombre) return { error: "Escribí el nombre del cliente" };
+  await E.editarCliente(c.id, { nombre, rubro: texto(fd, "rubro") });
+  return listo();
+}
+
+async function editarPersona_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const p = getPersona(texto(fd, "id"));
+  if (!p || !puedeGestionarPersona(u, p)) return { error: "No tenés permiso para editar a esta persona" };
+  const rol = texto(fd, "rol") as Rol;
+  const permitidos: Rol[] = p.clienteId ? ["directivo", "integrante"] : ["admin", "consultor"];
+  if (!permitidos.includes(rol)) return { error: "Elegí el rol" };
+  if (p.id === u.id && rol !== u.rol) return { error: "No podés cambiar tu propio rol" };
+  const nombre = texto(fd, "nombre");
+  const email = texto(fd, "email").toLowerCase();
+  if (!nombre) return { error: "Escribí el nombre" };
+  if (!EMAIL.test(email)) return { error: "Revisá el email" };
+  if (email !== p.email.toLowerCase() && emailEnUso(email)) return { error: "Ya hay una persona con ese email" };
+  await E.editarPersona(p.id, p.email, { nombre, email, rol, puesto: texto(fd, "puesto") || undefined });
+  return listo();
+}
+
+// ---------- Eliminación ----------
+
+async function eliminar_(tipo: TipoEliminable, id: string): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const sinPermiso = { error: "No tenés permiso para eliminar esto" };
+  switch (tipo) {
+    case "tarea": {
+      const t = getTarea(id);
+      if (!t || !proyectoEditable(u, t.proyectoId) || !puedeVerVisibilidad(u, t.visibilidad)) return sinPermiso;
+      break;
+    }
+    case "objetivo": {
+      const o = getObjetivo(id);
+      if (!o || !proyectoEditable(u, o.proyectoId)) return sinPermiso;
+      break;
+    }
+    case "evento": {
+      const e = getEvento(id);
+      if (!e || !proyectoEditable(u, e.proyectoId) || !puedeVerVisibilidad(u, e.visibilidad)) return sinPermiso;
+      break;
+    }
+    case "archivo": {
+      const a = getArchivo(id);
+      const p = a && getProyectoSinControl(a.proyectoId);
+      if (!a || !p || !puedeVerProyecto(u, p) || !puedeVerVisibilidad(u, a.visibilidad)) return sinPermiso;
+      if (!puedeEditarProyecto(u, p) && a.subidoPorId !== u.id) return { error: "Solo podés eliminar los documentos que agregaste" };
+      break;
+    }
+    case "issue": {
+      const i = getIssueSinControl(id);
+      if (!i || !proyectoEditable(u, i.proyectoId) || !puedeVerVisibilidad(u, i.visibilidad)) return sinPermiso;
+      break;
+    }
+    case "comentario": {
+      const c = getComentario(id);
+      if (!c || c.autorId !== u.id) return { error: "Solo podés borrar tus propios comentarios" };
+      break;
+    }
+    case "persona": {
+      const p = getPersona(id);
+      if (!p || !puedeGestionarPersona(u, p)) return sinPermiso;
+      if (p.id === u.id) return { error: "No podés darte de baja a vos mismo" };
+      break;
+    }
+    case "cliente": {
+      if (u.rol !== "admin" || !getClienteSinControl(id)) return sinPermiso;
+      if ((await getProyectosVisibles(id)).length) return { error: "Primero eliminá los proyectos de este cliente" };
+      if (getPersonas().some((p) => p.clienteId === id)) return { error: "Primero da de baja a las personas de este cliente" };
+      break;
+    }
+    case "proyecto": {
+      if (u.rol !== "admin" || !getProyectoSinControl(id)) return { error: "Solo el administrador puede eliminar proyectos" };
+      break;
+    }
+    default:
+      return sinPermiso;
+  }
+  await E.eliminar(tipo, id);
+  return listo();
+}
+
 // ---------- Envoltorio de todas las acciones ----------
 // Carga los datos del usuario, ejecuta la acción y convierte los errores inesperados en un mensaje.
 
@@ -485,4 +681,28 @@ export async function guardarProyecto(...a: Parameters<typeof guardarProyecto_>)
 }
 export async function generarEnlaceAcceso(...a: Parameters<typeof generarEnlaceAcceso_>) {
   return envolver(generarEnlaceAcceso_)(...a);
+}
+export async function editarTarea(...a: Parameters<typeof editarTarea_>) {
+  return envolver(editarTarea_)(...a);
+}
+export async function editarObjetivo(...a: Parameters<typeof editarObjetivo_>) {
+  return envolver(editarObjetivo_)(...a);
+}
+export async function editarEvento(...a: Parameters<typeof editarEvento_>) {
+  return envolver(editarEvento_)(...a);
+}
+export async function editarEnlace(...a: Parameters<typeof editarEnlace_>) {
+  return envolver(editarEnlace_)(...a);
+}
+export async function editarIssue(...a: Parameters<typeof editarIssue_>) {
+  return envolver(editarIssue_)(...a);
+}
+export async function editarCliente(...a: Parameters<typeof editarCliente_>) {
+  return envolver(editarCliente_)(...a);
+}
+export async function editarPersona(...a: Parameters<typeof editarPersona_>) {
+  return envolver(editarPersona_)(...a);
+}
+export async function eliminar(...a: Parameters<typeof eliminar_>) {
+  return envolver(eliminar_)(...a);
 }

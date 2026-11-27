@@ -333,3 +333,186 @@ async function guardarEquipo(proyectoId: string, personaIds: string[]) {
     );
   }
 }
+
+// ---------- Edición ----------
+
+type CambiosTarea = Pick<Tarea, "titulo" | "responsableId" | "fechaLimite" | "visibilidad">;
+type CambiosObjetivo = Pick<Objetivo, "titulo" | "descripcion" | "responsableId" | "fechaInicio" | "fechaLimite">;
+type CambiosEvento = Pick<Evento, "tipo" | "titulo" | "fecha" | "resumen" | "visibilidad" | "participanteIds">;
+type CambiosArchivo = Pick<Archivo, "nombre" | "url" | "tipo" | "categoria" | "estado" | "visibilidad">;
+type CambiosIssue = Pick<Issue, "titulo" | "responsableId" | "visibilidad">;
+type CambiosPersona = Pick<Persona, "nombre" | "email" | "rol" | "puesto">;
+
+function enMemoria<T extends { id: string }>(lista: T[], id: string, cambios: Partial<T>) {
+  const item = lista.find((x) => x.id === id);
+  if (item) Object.assign(item, cambios);
+}
+
+export async function editarTarea(id: string, c: CambiosTarea) {
+  if (MODO_DEMO) return enMemoria(ejemplo.tareas, id, c);
+  const sb = await supabaseUsuario();
+  chequear(
+    await sb
+      .from("tareas")
+      .update({ titulo: c.titulo, responsable_id: c.responsableId, fecha_limite: c.fechaLimite, visibilidad: c.visibilidad })
+      .eq("id", id),
+    "la tarea",
+  );
+}
+
+export async function editarObjetivo(id: string, c: CambiosObjetivo) {
+  if (MODO_DEMO) return enMemoria(ejemplo.objetivos, id, c);
+  const sb = await supabaseUsuario();
+  chequear(
+    await sb
+      .from("objetivos")
+      .update({
+        titulo: c.titulo,
+        descripcion: c.descripcion,
+        responsable_id: c.responsableId,
+        fecha_inicio: c.fechaInicio,
+        fecha_limite: c.fechaLimite,
+      })
+      .eq("id", id),
+    "el objetivo",
+  );
+}
+
+export async function editarEvento(id: string, c: CambiosEvento) {
+  if (MODO_DEMO) return enMemoria(ejemplo.eventos, id, c);
+  const sb = await supabaseUsuario();
+  chequear(
+    await sb
+      .from("eventos")
+      .update({ tipo: c.tipo, titulo: c.titulo, fecha: c.fecha, resumen: c.resumen, visibilidad: c.visibilidad })
+      .eq("id", id),
+    "el registro",
+  );
+  chequear(await sb.from("evento_participantes").delete().eq("evento_id", id), "los participantes");
+  if (c.participanteIds.length) {
+    chequear(
+      await sb.from("evento_participantes").insert(c.participanteIds.map((persona_id) => ({ evento_id: id, persona_id }))),
+      "los participantes",
+    );
+  }
+}
+
+export async function editarArchivo(id: string, c: CambiosArchivo) {
+  if (MODO_DEMO) return enMemoria(ejemplo.archivos, id, c);
+  const sb = await supabaseUsuario();
+  chequear(
+    await sb
+      .from("archivos")
+      .update({ nombre: c.nombre, url: c.url, tipo: c.tipo, categoria: c.categoria, estado: c.estado, visibilidad: c.visibilidad })
+      .eq("id", id),
+    "el enlace",
+  );
+}
+
+export async function editarIssue(id: string, c: CambiosIssue) {
+  if (MODO_DEMO) return enMemoria(ejemplo.issues, id, c);
+  const sb = await supabaseUsuario();
+  chequear(
+    await sb.from("issues").update({ titulo: c.titulo, responsable_id: c.responsableId, visibilidad: c.visibilidad }).eq("id", id),
+    "el issue",
+  );
+}
+
+export async function editarCliente(id: string, c: Pick<Cliente, "nombre" | "rubro">) {
+  if (MODO_DEMO) return enMemoria(ejemplo.clientes, id, c);
+  chequear(await supabaseAdmin().from("clientes").update({ nombre: c.nombre, rubro: c.rubro || null }).eq("id", id), "el cliente");
+}
+
+/** Edita la persona y, si cambió el email, también el de su usuario para iniciar sesión. */
+export async function editarPersona(id: string, emailAnterior: string, c: CambiosPersona) {
+  if (MODO_DEMO) return enMemoria(ejemplo.personas, id, c);
+  const admin = supabaseAdmin();
+  if (c.email !== emailAnterior) {
+    const { error } = await admin.auth.admin.updateUserById(id, { email: c.email, email_confirm: true });
+    if (error) throw new Error(error.message.includes("already") ? "Ya hay un usuario con ese email" : `No se pudo cambiar el email: ${error.message}`);
+  }
+  const r = await admin.from("personas").update({ nombre: c.nombre, email: c.email, rol: c.rol, puesto: c.puesto ?? null }).eq("id", id);
+  if (r.error) throw new Error(`No se pudo guardar la persona: ${r.error.message}`);
+}
+
+// ---------- Eliminación ----------
+
+export type TipoEliminable =
+  | "tarea"
+  | "objetivo"
+  | "evento"
+  | "archivo"
+  | "issue"
+  | "comentario"
+  | "persona"
+  | "cliente"
+  | "proyecto";
+
+const TABLA: Record<TipoEliminable, string> = {
+  tarea: "tareas",
+  objetivo: "objetivos",
+  evento: "eventos",
+  archivo: "archivos",
+  issue: "issues",
+  comentario: "comentarios",
+  persona: "personas",
+  cliente: "clientes",
+  proyecto: "proyectos",
+};
+
+/**
+ * Elimina un elemento. Lo que se borra en cadena lo define la base de datos
+ * (por ejemplo, al borrar un objetivo se borran sus tareas).
+ * Personas, clientes y proyectos van con la clave secreta; el resto, con la sesión del usuario (RLS).
+ */
+export async function eliminar(tipo: TipoEliminable, id: string) {
+  if (MODO_DEMO) return eliminarEnMemoria(tipo, id);
+  if (tipo === "persona") {
+    // Borrar el usuario borra también su fila en "personas".
+    const { error } = await supabaseAdmin().auth.admin.deleteUser(id);
+    if (error) throw new Error(`No se pudo dar de baja: ${error.message}`);
+    return;
+  }
+  const sb = tipo === "cliente" || tipo === "proyecto" ? supabaseAdmin() : await supabaseUsuario();
+  const r = await sb.from(TABLA[tipo]).delete().eq("id", id).select("id");
+  if (r.error) throw new Error(`No se pudo eliminar: ${r.error.message}`);
+  if (!r.data?.length) throw new Error("No se pudo eliminar: no tenés permiso o ya no existe");
+}
+
+function eliminarEnMemoria(tipo: TipoEliminable, id: string) {
+  const quitar = <T extends { id: string }>(lista: T[], filtro: (x: T) => boolean) => {
+    for (let i = lista.length - 1; i >= 0; i--) if (filtro(lista[i])) lista.splice(i, 1);
+  };
+  switch (tipo) {
+    case "tarea":
+      return quitar(ejemplo.tareas, (t) => t.id === id);
+    case "objetivo":
+      quitar(ejemplo.tareas, (t) => t.objetivoId === id);
+      return quitar(ejemplo.objetivos, (o) => o.id === id);
+    case "evento":
+      for (const t of ejemplo.tareas) if (t.eventoId === id) t.eventoId = undefined;
+      for (const a of ejemplo.archivos) if (a.eventoId === id) a.eventoId = undefined;
+      return quitar(ejemplo.eventos, (e) => e.id === id);
+    case "archivo":
+      return quitar(ejemplo.archivos, (a) => a.id === id);
+    case "issue":
+      quitar(ejemplo.tareas, (t) => t.issueId === id);
+      return quitar(ejemplo.issues, (i) => i.id === id);
+    case "comentario":
+      return quitar(ejemplo.comentarios, (c) => c.id === id);
+    case "persona":
+      for (const p of ejemplo.proyectos) p.participanteIds = p.participanteIds.filter((x) => x !== id);
+      return quitar(ejemplo.personas, (p) => p.id === id);
+    case "cliente":
+      return quitar(ejemplo.clientes, (c) => c.id === id);
+    case "proyecto": {
+      const objetivos = new Set(ejemplo.objetivos.filter((o) => o.proyectoId === id).map((o) => o.id));
+      quitar(ejemplo.tareas, (t) => t.proyectoId === id);
+      quitar(ejemplo.objetivos, (o) => objetivos.has(o.id));
+      quitar(ejemplo.eventos, (e) => e.proyectoId === id);
+      quitar(ejemplo.issues, (i) => i.proyectoId === id);
+      quitar(ejemplo.archivos, (a) => a.proyectoId === id);
+      return quitar(ejemplo.proyectos, (p) => p.id === id);
+    }
+  }
+}

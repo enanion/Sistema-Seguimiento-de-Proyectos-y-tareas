@@ -29,6 +29,7 @@ import {
 } from "@/components/comunes";
 import { Comentarios, IconoEnlace, ListaArchivos, ListaTareas } from "@/components/bloques";
 import { DialogoProyecto } from "@/components/formularios-admin";
+import { BotonEliminar, EditarEvento, EditarObjetivo } from "@/components/edicion";
 import {
   DialogoNuevaTarea,
   DialogoNuevoEvento,
@@ -114,13 +115,24 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
         bajada={proyecto.descripcion}
         acciones={
           editable ? (
-            <DialogoProyecto
-              clienteId={cliente.id}
-              nombreCliente={cliente.nombre}
-              proyecto={proyecto}
-              biorg={getPersonas().filter(esBiorg).map(opcionPersona)}
-              delCliente={getPersonas().filter((p) => p.clienteId === cliente.id).map(opcionPersona)}
-            />
+            <>
+              <DialogoProyecto
+                clienteId={cliente.id}
+                nombreCliente={cliente.nombre}
+                proyecto={proyecto}
+                biorg={getPersonas().filter(esBiorg).map(opcionPersona)}
+                delCliente={getPersonas().filter((p) => p.clienteId === cliente.id).map(opcionPersona)}
+              />
+              {usuario.rol === "admin" && (
+                <BotonEliminar
+                  tipo="proyecto"
+                  id={proyecto.id}
+                  nombre={`el proyecto "${proyecto.nombre}"`}
+                  advertencia="Se borran también sus objetivos, tareas, reuniones, issues, documentos y comentarios."
+                  irA={`/clientes/${cliente.id}`}
+                />
+              )}
+            </>
           ) : undefined
         }
       />
@@ -215,8 +227,19 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
                       Responsable: {nombreDe(o.responsableId)} · {fecha(o.fechaInicio, true)} → {fecha(o.fechaLimite)}
                     </span>
                   </CardDescription>
-                  <CardAction className="w-40">
-                    <BarraProgreso valor={progreso(tareasObj)} />
+                  <CardAction className="flex items-center gap-1">
+                    <BarraProgreso valor={progreso(tareasObj)} className="w-36" />
+                    {editable && (
+                      <>
+                        <EditarObjetivo objetivo={o} personas={opcionesEquipo} />
+                        <BotonEliminar
+                          tipo="objetivo"
+                          id={o.id}
+                          nombre={`el objetivo "${o.titulo}"`}
+                          advertencia="Se borran también sus tareas."
+                        />
+                      </>
+                    )}
                   </CardAction>
                 </CardHeader>
                 <CardContent className="space-y-4">
@@ -261,7 +284,7 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
                           )}
                         </div>
                       </div>
-                      <ListaTareas tareas={tareasObj} usuario={usuario} editable={editable} />
+                      <ListaTareas tareas={tareasObj} usuario={usuario} editable={editable} personas={opcionesEquipo} />
                     </div>
                     <div>
                       <div className="mb-2 flex items-center justify-between">
@@ -274,7 +297,7 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
                           texto="Agregar"
                         />
                       </div>
-                      <ListaArchivos archivos={entregables} vacio="Sin documentos todavía." />
+                      <ListaArchivos archivos={entregables} vacio="Sin documentos todavía." usuario={usuario} editable={editable} />
                     </div>
                   </div>
                 </CardContent>
@@ -380,7 +403,7 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
                 <h3 className="mb-2 text-sm font-semibold">
                   {CATEGORIA_ARCHIVO_LABEL[cat]} <span className="font-normal text-muted-foreground">({lista.length})</span>
                 </h3>
-                <ListaArchivos archivos={lista} mostrarCategoria={false} />
+                <ListaArchivos archivos={lista} mostrarCategoria={false} usuario={usuario} editable={editable} />
               </section>
             );
           })}
@@ -489,10 +512,23 @@ function LineaDeTiempo({
                             <VisibilidadBadge visibilidad={e.visibilidad} />
                           </CardDescription>
                           <CardTitle className="text-base">{e.titulo}</CardTitle>
-                          <CardAction className="hidden -space-x-2 sm:flex">
-                            {e.participanteIds.slice(0, 5).map((pid) => (
-                              <AvatarPersona key={pid} nombre={nombreDe(pid)} className="ring-2 ring-card" />
-                            ))}
+                          <CardAction className="flex items-center gap-2">
+                            <span className="hidden -space-x-2 sm:flex">
+                              {e.participanteIds.slice(0, 5).map((pid) => (
+                                <AvatarPersona key={pid} nombre={nombreDe(pid)} className="ring-2 ring-card" />
+                              ))}
+                            </span>
+                            {editable && (
+                              <span className="flex">
+                                <EditarEvento evento={e} personas={opcionesEquipo} mostrarVisibilidad={esBiorg(usuario)} />
+                                <BotonEliminar
+                                  tipo="evento"
+                                  id={e.id}
+                                  nombre={`"${e.titulo}"`}
+                                  advertencia="Sus tareas y documentos quedan en el proyecto, sin vínculo a este registro."
+                                />
+                              </span>
+                            )}
                           </CardAction>
                         </CardHeader>
                         <CardContent className="space-y-4">
@@ -522,7 +558,7 @@ function LineaDeTiempo({
                                   texto="Agregar"
                                 />
                               </div>
-                              <ListaArchivos archivos={archivos} vacio="Sin documentos." />
+                              <ListaArchivos archivos={archivos} vacio="Sin documentos." usuario={usuario} editable={editable} />
                             </div>
                             <div>
                               <div className="mb-2 flex items-center justify-between">
@@ -538,7 +574,7 @@ function LineaDeTiempo({
                                   />
                                 )}
                               </div>
-                              <ListaTareas tareas={tareas} usuario={usuario} editable={editable} vacio="Sin tareas." />
+                              <ListaTareas tareas={tareas} usuario={usuario} editable={editable} personas={opcionesEquipo} vacio="Sin tareas." />
                             </div>
                           </div>
                           <details className="group rounded-lg border bg-muted/30 p-3 open:bg-background">

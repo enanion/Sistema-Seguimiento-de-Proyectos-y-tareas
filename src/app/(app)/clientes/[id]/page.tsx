@@ -4,6 +4,7 @@ import { AvatarPersona, Encabezado, Vacio } from "@/components/comunes";
 import { TarjetaProyecto } from "@/components/tarjeta-proyecto";
 import { DialogoNuevaPersona, DialogoProyecto } from "@/components/formularios-admin";
 import { BotonEnlaceAcceso } from "@/components/enlace-acceso";
+import { BotonEliminar, EditarCliente, EditarPersona } from "@/components/edicion";
 import {
   getCliente,
   getPersonas,
@@ -20,7 +21,7 @@ export async function generateMetadata({ params }: PageProps<"/clientes/[id]">) 
   return { title: c?.nombre ?? "Cliente" };
 }
 
-function FilaPersona({ persona, mostrarEmail }: { persona: Persona; mostrarEmail: boolean }) {
+function FilaPersona({ persona, mostrarEmail, usuarioId }: { persona: Persona; mostrarEmail: boolean; usuarioId: string }) {
   return (
     <li className="flex items-center gap-3">
       <AvatarPersona nombre={persona.nombre} className="size-8" />
@@ -32,8 +33,17 @@ function FilaPersona({ persona, mostrarEmail }: { persona: Persona; mostrarEmail
         {mostrarEmail && <p className="truncate text-xs text-muted-foreground">{persona.email}</p>}
       </div>
       {mostrarEmail && (
-        <div className="ml-auto">
+        <div className="ml-auto flex shrink-0">
           <BotonEnlaceAcceso personaId={persona.id} nombre={persona.nombre} />
+          <EditarPersona persona={persona} esUnoMismo={persona.id === usuarioId} />
+          {persona.id !== usuarioId && (
+            <BotonEliminar
+              tipo="persona"
+              id={persona.id}
+              nombre={persona.nombre}
+              advertencia="Ya no va a poder entrar a la plataforma. Sus tareas quedan sin responsable."
+            />
+          )}
         </div>
       )}
     </li>
@@ -59,14 +69,20 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
         antetitulo={cliente.rubro || "Cliente"}
         titulo={cliente.nombre}
         acciones={
-          creaProyectos ? (
-            <DialogoProyecto
-              clienteId={cliente.id}
-              nombreCliente={cliente.nombre}
-              biorg={todas.filter(esBiorg).map(opcionPersona)}
-              delCliente={personas.map(opcionPersona)}
-            />
-          ) : undefined
+          <>
+            {usuario.rol === "admin" && <EditarCliente cliente={cliente} />}
+            {usuario.rol === "admin" && proyectos.length === 0 && personas.length === 0 && (
+              <BotonEliminar tipo="cliente" id={cliente.id} nombre={`el cliente "${cliente.nombre}"`} irA="/clientes" />
+            )}
+            {creaProyectos && (
+              <DialogoProyecto
+                clienteId={cliente.id}
+                nombreCliente={cliente.nombre}
+                biorg={todas.filter(esBiorg).map(opcionPersona)}
+                delCliente={personas.map(opcionPersona)}
+              />
+            )}
+          </>
         }
       />
       <div className="grid gap-6 lg:grid-cols-3">
@@ -107,7 +123,7 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
               ) : (
                 <ul className="space-y-3">
                   {personas.map((p) => (
-                    <FilaPersona key={p.id} persona={p} mostrarEmail={gestiona} />
+                    <FilaPersona key={p.id} persona={p} mostrarEmail={gestiona} usuarioId={usuario.id} />
                   ))}
                 </ul>
               )}
@@ -121,7 +137,7 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
               <CardContent>
                 <ul className="space-y-3">
                   {consultores.map((p) => (
-                    <FilaPersona key={p.id} persona={p} mostrarEmail={false} />
+                    <FilaPersona key={p.id} persona={p} mostrarEmail={false} usuarioId={usuario.id} />
                   ))}
                 </ul>
               </CardContent>

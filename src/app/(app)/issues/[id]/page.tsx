@@ -6,6 +6,7 @@ import { Encabezado, EstadoIssueBadge, VisibilidadBadge } from "@/components/com
 import { Comentarios, ListaArchivos, ListaTareas } from "@/components/bloques";
 import { DialogoNuevaTarea, DialogoAgregarEnlace } from "@/components/formularios";
 import { AnalisisEditor, CambiarEstadoIssue, DefinicionProblemaEditor } from "@/components/issue-editor";
+import { BotonEliminar, EditarIssue } from "@/components/edicion";
 import {
   filtrarTareas,
   getArchivos,
@@ -94,7 +95,23 @@ export default async function IssuePage({ params }: PageProps<"/issues/[id]">) {
             </span>
           </span>
         }
-        acciones={editable ? <CambiarEstadoIssue issueId={issue.id} estado={issue.estado} /> : undefined}
+        acciones={
+          editable ? (
+            <>
+              <CambiarEstadoIssue issueId={issue.id} estado={issue.estado} />
+              <EditarIssue issue={issue} personas={opcionesEquipo} mostrarVisibilidad={interno} />
+              {puedeEditarProyecto(usuario, proyecto) && (
+                <BotonEliminar
+                  tipo="issue"
+                  id={issue.id}
+                  nombre={`el issue "${issue.titulo}"`}
+                  advertencia="Se borran también sus acciones (tareas)."
+                  irA={`/proyectos/${proyecto.id}?tab=issues`}
+                />
+              )}
+            </>
+          ) : undefined
+        }
       />
 
       {(objetivo || bloqueada) && (
@@ -149,7 +166,7 @@ export default async function IssuePage({ params }: PageProps<"/issues/[id]">) {
               />
             }
           >
-            <ListaArchivos archivos={evidencias} mostrarCategoria={false} vacio="Todavía no hay evidencia. Sin evidencia, el problema puede ser solo una impresión. Agregá el enlace a fotos, registros o planillas en Drive." />
+            <ListaArchivos archivos={evidencias} mostrarCategoria={false} usuario={usuario} editable={puedeEditarProyecto(usuario, proyecto)} vacio="Todavía no hay evidencia. Sin evidencia, el problema puede ser solo una impresión. Agregá el enlace a fotos, registros o planillas en Drive." />
           </Paso>
 
           <Paso
@@ -183,6 +200,7 @@ export default async function IssuePage({ params }: PageProps<"/issues/[id]">) {
               tareas={tareas}
               usuario={usuario}
               editable={puedeEditarProyecto(usuario, proyecto)}
+              personas={opcionesEquipo}
               vacio="Todavía no hay acciones definidas."
             />
           </Paso>

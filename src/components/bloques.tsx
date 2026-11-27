@@ -13,7 +13,8 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { AvatarPersona, EstadoTareaBadge, Vacio, VisibilidadBadge } from "@/components/comunes";
-import { CheckTarea, FormComentario } from "@/components/formularios";
+import { CheckTarea, FormComentario, type OpcionPersona } from "@/components/formularios";
+import { BotonEliminar, EditarEnlace, EditarTarea } from "@/components/edicion";
 import { getComentarios, nombreDe } from "@/lib/datos";
 import { fecha, fechaHora } from "@/lib/formato";
 import {
@@ -32,11 +33,14 @@ export function ListaTareas({
   tareas,
   usuario,
   editable,
+  personas = [],
   vacio = "Sin tareas todavía.",
 }: {
   tareas: Tarea[];
   usuario: Persona;
   editable: boolean;
+  /** Equipo del proyecto, para el formulario de edición. */
+  personas?: OpcionPersona[];
   vacio?: string;
 }) {
   if (tareas.length === 0) return <Vacio>{vacio}</Vacio>;
@@ -54,6 +58,12 @@ export function ListaTareas({
           <VisibilidadBadge visibilidad={t.visibilidad} className="hidden sm:inline-flex" />
           <AvatarPersona nombre={nombreDe(t.responsableId)} className="hidden sm:flex" />
           <EstadoTareaBadge estado={t.estado} fechaLimite={t.fechaLimite} />
+          {editable && personas.length > 0 && (
+            <span className="-my-1 flex shrink-0">
+              <EditarTarea tarea={t} personas={personas} mostrarVisibilidad={esBiorg(usuario)} />
+              <BotonEliminar tipo="tarea" id={t.id} nombre={`la tarea "${t.titulo}"`} />
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -80,21 +90,27 @@ export function ListaArchivos({
   archivos,
   vacio = "Sin documentos todavía.",
   mostrarCategoria = true,
+  usuario,
+  editable = false,
 }: {
   archivos: Archivo[];
   vacio?: string;
   mostrarCategoria?: boolean;
+  /** Si viene, muestra editar y eliminar en los documentos que la persona puede cambiar. */
+  usuario?: Persona;
+  /** Si la persona puede editar el proyecto (si no, solo lo que agregó ella). */
+  editable?: boolean;
 }) {
   if (archivos.length === 0) return <Vacio>{vacio}</Vacio>;
   return (
     <ul className="divide-y rounded-lg border bg-background">
       {archivos.map((a) => (
-        <li key={a.id}>
+        <li key={a.id} className="flex items-center">
           <a
             href={a.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="group flex items-center gap-3 px-3 py-2.5 hover:bg-muted/60"
+            className="group flex min-w-0 flex-1 items-center gap-3 px-3 py-2.5 hover:bg-muted/60"
             title={`Abrir en una pestaña nueva: ${a.url}`}
           >
             <IconoEnlace tipo={a.tipo} />
@@ -113,6 +129,12 @@ export function ListaArchivos({
             <VisibilidadBadge visibilidad={a.visibilidad} />
             <ExternalLinkIcon className="size-3.5 shrink-0 text-muted-foreground opacity-0 group-hover:opacity-100" />
           </a>
+          {usuario && (editable || a.subidoPorId === usuario.id) && (
+            <span className="flex shrink-0 pr-2">
+              <EditarEnlace archivo={a} mostrarVisibilidad={esBiorg(usuario)} puedeCarpeta={editable} />
+              <BotonEliminar tipo="archivo" id={a.id} nombre={`"${a.nombre}"`} advertencia="Se quita el enlace de la plataforma; el archivo en Drive no se toca." />
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -157,6 +179,7 @@ export function Comentarios({
                 </p>
                 <p className="mt-1 text-sm whitespace-pre-line">{c.texto}</p>
               </div>
+              {c.autorId === usuario.id && <BotonEliminar tipo="comentario" id={c.id} nombre="tu comentario" />}
             </li>
           ))}
         </ul>
