@@ -11,6 +11,7 @@ import {
   FolderKanbanIcon,
   HomeIcon,
   ListChecksIcon,
+  UsersIcon,
 } from "lucide-react";
 import {
   Sidebar,
@@ -56,6 +57,7 @@ export function AppSidebar({
   clientes: Cliente[];
 }) {
   const pathname = usePathname();
+  const nav = usuario.rol === "admin" ? [...NAV, { href: "/equipo", label: "Equipo BIORG", icon: UsersIcon }] : NAV;
   const activo = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
@@ -65,7 +67,7 @@ export function AppSidebar({
       <SidebarContent>
         <SidebarGroup>
           <SidebarMenu>
-            {NAV.map((item) => (
+            {nav.map((item) => (
               <SidebarMenuItem key={item.href}>
                 <SidebarMenuButton asChild isActive={activo(item.href)} tooltip={item.label}>
                   <Link href={item.href}>

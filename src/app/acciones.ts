@@ -4,7 +4,9 @@ import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import {
   COOKIE_USUARIO_DEMO,
+  emailEnUso,
   escribir,
+  getClienteSinControl,
   getIssueSinControl,
   getObjetivo,
   getPersona,
@@ -12,14 +14,17 @@ import {
   getTarea,
   getUsuarioActual,
   proyectoDeEntidad,
+  puedeCrearProyecto,
   puedeEditarIssue,
   puedeEditarProyecto,
+  puedeGestionarCliente,
   puedeVerProyecto,
   puedeVerVisibilidad,
 } from "@/lib/datos";
 import {
   CATEGORIA_ARCHIVO_LABEL,
   ESTADO_ISSUE_LABEL,
+  ESTADO_PROYECTO_LABEL,
   ORIGEN_PROBLEMA_LABEL,
   TIPO_EVENTO_LABEL,
   esBiorg,
@@ -27,10 +32,12 @@ import {
   type CategoriaArchivo,
   type DefinicionProblema,
   type EstadoIssue,
+  type EstadoProyecto,
   type EstadoTarea,
   type OrigenProblema,
   type Persona,
   type Proyecto,
+  type Rol,
   type TipoEntidad,
   type TipoEvento,
   type Visibilidad,
@@ -309,4 +316,98 @@ export async function nuevoComentario(entidad: TipoEntidad, entidadId: string, f
     visibilidad: visibilidad === "interno" ? "interno" : visibilidadPara(u, texto(fd, "visibilidad")),
   });
   return listo();
+}
+
+// ---------- Administración: clientes, personas y proyectos ----------
+
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export async function nuevoCliente(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  if (u.rol !== "admin") return { error: "Solo el administrador puede crear clientes" };
+  const nombre = texto(fd, "nombre");
+  if (!nombre) return { error: "Escribí el nombre del cliente" };
+  escribir.cliente({ nombre, rubro: texto(fd, "rubro") });
+  return listo();
+}
+
+/**
+ * Agrega una persona. Con clienteId, a ese cliente (directivo o integrante); sin clienteId, al equipo BIORG.
+ * Al conectar Supabase, esto además le envía la invitación por email para que cree su contraseña.
+ */
+export async function nuevaPersona(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const clienteId = texto(fd, "clienteId") || null;
+  const rol = texto(fd, "rol") as Rol;
+
+  if (clienteId) {
+    if (!getClienteSinControl(clienteId)) return { error: "Cliente no encontrado" };
+    if (!puedeGestionarCliente(u, clienteId)) return { error: "No tenés permiso para agregar personas a este cliente" };
+    if (rol !== "directivo" && rol !== "integrante") return { error: "Elegí el rol" };
+  } else {
+    if (u.rol !== "admin") return { error: "Solo el administrador puede sumar gente al equipo BIORG" };
+    if (rol !== "consultor" && rol !== "admin") return { error: "Elegí el rol" };
+  }
+
+  const nombre = texto(fd, "nombre");
+  const email = texto(fd, "email").toLowerCase();
+  if (!nombre) return { error: "Escribí el nombre" };
+  if (!EMAIL.test(email)) return { error: "Revisá el email" };
+  if (emailEnUso(email)) return { error: "Ya hay una persona con ese email" };
+
+  escribir.persona({ nombre, email, rol, clienteId, puesto: texto(fd, "puesto") || undefined });
+  return listo();
+}
+
+/** Crea un proyecto (sin proyectoId) o edita uno existente (con proyectoId). */
+export async function guardarProyecto(fd: FormData): Promise<Resultado & { id?: string }> {
+  const u = await getUsuarioActual();
+  const proyectoId = texto(fd, "proyectoId");
+  const existente = proyectoId ? getProyectoSinControl(proyectoId) : undefined;
+  const clienteId = existente?.clienteId ?? texto(fd, "clienteId");
+
+  if (proyectoId && (!existente || !puedeEditarProyecto(u, existente))) return { error: "No tenés permiso para editar este proyecto" };
+  if (!proyectoId && (!getClienteSinControl(clienteId) || !puedeCrearProyecto(u, clienteId))) {
+    return { error: "No tenés permiso para crear proyectos en este cliente" };
+  }
+
+  const nombre = texto(fd, "nombre");
+  const estado = texto(fd, "estado") as EstadoProyecto;
+  const fechaInicio = texto(fd, "fechaInicio");
+  const fechaFin = texto(fd, "fechaFin");
+  const responsableId = texto(fd, "responsableId");
+  if (!nombre) return { error: "Escribí el nombre del proyecto" };
+  if (!(estado in ESTADO_PROYECTO_LABEL)) return { error: "Elegí el estado" };
+  if (!FECHA.test(fechaInicio) || !FECHA.test(fechaFin)) return { error: "Elegí las fechas" };
+  if (fechaFin < fechaInicio) return { error: "La fecha de fin no puede ser anterior al inicio" };
+
+  // El equipo solo puede tener gente de BIORG o de este cliente.
+  const valido = (id: string) => {
+    const p = getPersona(id);
+    return !!p && (esBiorg(p) || p.clienteId === clienteId);
+  };
+  const equipo = new Set(fd.getAll("participanteIds").map(String).filter(valido));
+  if (!valido(responsableId)) return { error: "Elegí un responsable" };
+  equipo.add(responsableId);
+  // Quien lo crea o edita no se puede sacar a sí mismo (si no, dejaría de verlo).
+  if (u.rol === "consultor") equipo.add(u.id);
+
+  const datos = {
+    nombre,
+    descripcion: texto(fd, "descripcion"),
+    estado,
+    fechaInicio,
+    fechaFin,
+    responsableId,
+    participanteIds: [...equipo],
+  };
+
+  if (existente) {
+    escribir.actualizarProyecto(existente.id, datos);
+    revalidatePath("/", "layout");
+    return { ok: true, id: existente.id };
+  }
+  const nuevo = escribir.proyecto({ ...datos, clienteId });
+  revalidatePath("/", "layout");
+  return { ok: true, id: nuevo.id };
 }

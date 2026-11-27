@@ -27,6 +27,7 @@ import {
   VisibilidadBadge,
 } from "@/components/comunes";
 import { Comentarios, ListaArchivos, ListaTareas } from "@/components/bloques";
+import { DialogoProyecto } from "@/components/formularios-admin";
 import {
   DialogoNuevaTarea,
   DialogoNuevoEvento,
@@ -44,9 +45,11 @@ import {
   getEventos,
   getIssues,
   getObjetivos,
+  getPersonas,
   getProyecto,
   getUsuarioActual,
   nombreDe,
+  opcionPersona,
   puedeEditarProyecto,
 } from "@/lib/datos";
 import { avisosDefinicion, fecha, hoyISO, progreso } from "@/lib/formato";
@@ -83,11 +86,7 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
   const editable = puedeEditarProyecto(usuario, proyecto);
   const interno = esBiorg(usuario);
   const equipo = getEquipo(proyecto);
-  const opcionesEquipo: OpcionPersona[] = equipo.map((p) => ({
-    id: p.id,
-    nombre: p.nombre,
-    detalle: esBiorg(p) ? `BIORG · ${p.puesto ?? ROL_LABEL[p.rol]}` : (p.puesto ?? ROL_LABEL[p.rol]),
-  }));
+  const opcionesEquipo: OpcionPersona[] = equipo.map(opcionPersona);
 
   const objetivos = getObjetivos(proyecto.id);
   const tareas = filtrarTareas(usuario, { proyectoId: proyecto.id });
@@ -107,6 +106,17 @@ export default async function ProyectoPage({ params }: PageProps<"/proyectos/[id
         }
         titulo={proyecto.nombre}
         bajada={proyecto.descripcion}
+        acciones={
+          editable ? (
+            <DialogoProyecto
+              clienteId={cliente.id}
+              nombreCliente={cliente.nombre}
+              proyecto={proyecto}
+              biorg={getPersonas().filter(esBiorg).map(opcionPersona)}
+              delCliente={getPersonas().filter((p) => p.clienteId === cliente.id).map(opcionPersona)}
+            />
+          ) : undefined
+        }
       />
 
       <Card className="mb-6" size="sm">

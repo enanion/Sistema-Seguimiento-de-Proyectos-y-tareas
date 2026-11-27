@@ -8,6 +8,7 @@ import "server-only";
 import { cookies } from "next/headers";
 import * as db from "./datos-ejemplo";
 import {
+  ROL_LABEL,
   esBiorg,
   type Archivo,
   type Cliente,
@@ -270,9 +271,62 @@ export const escribir = {
     db.comentarios.push(c);
     return c;
   },
+  cliente(datos: Omit<Cliente, "id">): Cliente {
+    const c: Cliente = { ...datos, id: nuevoId("c") };
+    db.clientes.push(c);
+    return c;
+  },
+  persona(datos: Omit<Persona, "id">): Persona {
+    const p: Persona = { ...datos, id: nuevoId("p") };
+    db.personas.push(p);
+    return p;
+  },
+  proyecto(datos: Omit<Proyecto, "id">): Proyecto {
+    const p: Proyecto = { ...datos, id: nuevoId("pr") };
+    db.proyectos.push(p);
+    return p;
+  },
+  actualizarProyecto(id: string, cambios: Partial<Omit<Proyecto, "id" | "clienteId">>) {
+    const p = getProyectoSinControl(id);
+    if (p) Object.assign(p, cambios);
+  },
 };
 
 /** Tareas de un proyecto visibles para el usuario actual. */
 export async function getTareasDeProyecto(proyectoId: string): Promise<Tarea[]> {
   return filtrarTareas(await getUsuarioActual(), { proyectoId });
+}
+
+// ---------- Administración: clientes, personas y proyectos ----------
+
+/** Quién puede agregar gente a un cliente: admin, consultor que trabaja con ese cliente, o su directivo. */
+export function puedeGestionarCliente(u: Persona, clienteId: string): boolean {
+  if (u.rol === "admin") return true;
+  if (u.rol === "directivo") return u.clienteId === clienteId;
+  if (u.rol === "consultor") return db.proyectos.some((p) => p.clienteId === clienteId && puedeVerProyecto(u, p));
+  return false;
+}
+
+/** Crear proyectos: admin en cualquier cliente, consultor en los clientes con los que trabaja, directivo en el suyo. */
+export function puedeCrearProyecto(u: Persona, clienteId: string): boolean {
+  return puedeGestionarCliente(u, clienteId);
+}
+
+export function emailEnUso(email: string): boolean {
+  return db.personas.some((p) => p.email.toLowerCase() === email.toLowerCase());
+}
+
+
+/** Persona como opción de un selector, con su puesto o rol como detalle. */
+export function opcionPersona(p: Persona): { id: string; nombre: string; detalle: string } {
+  return {
+    id: p.id,
+    nombre: p.nombre,
+    detalle: esBiorg(p) ? `BIORG · ${p.puesto ?? ROL_LABEL[p.rol]}` : (p.puesto ?? ROL_LABEL[p.rol]),
+  };
+}
+
+/** Proyectos de cuyo equipo forma parte una persona. */
+export function getProyectosDePersona(personaId: string): Proyecto[] {
+  return db.proyectos.filter((p) => p.participanteIds.includes(personaId));
 }

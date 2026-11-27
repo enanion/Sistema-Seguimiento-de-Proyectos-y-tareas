@@ -3,19 +3,25 @@ import Link from "next/link";
 import { Building2Icon, FolderKanbanIcon, UsersIcon } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarraProgreso, Encabezado, Vacio } from "@/components/comunes";
-import { getClientesVisibles, getPersonas, getProyectosVisibles, getTareasDeProyecto } from "@/lib/datos";
+import { DialogoNuevoCliente } from "@/components/formularios-admin";
+import { getClientesVisibles, getPersonas, getProyectosVisibles, getTareasDeProyecto, getUsuarioActual } from "@/lib/datos";
 import { progreso } from "@/lib/formato";
 
 export const metadata: Metadata = { title: "Clientes" };
 
 export default async function ClientesPage() {
-  const [clientes, proyectos] = await Promise.all([getClientesVisibles(), getProyectosVisibles()]);
+  const [usuario, clientes, proyectos] = await Promise.all([getUsuarioActual(), getClientesVisibles(), getProyectosVisibles()]);
   const personas = getPersonas();
   const tareasPorProyecto = new Map(await Promise.all(proyectos.map(async (p) => [p.id, await getTareasDeProyecto(p.id)] as const)));
 
   return (
     <>
-      <Encabezado antetitulo="Clientes" titulo="Clientes" bajada="Organizaciones que acompañamos." />
+      <Encabezado
+        antetitulo="Clientes"
+        titulo="Clientes"
+        bajada="Organizaciones que acompañamos."
+        acciones={usuario.rol === "admin" ? <DialogoNuevoCliente /> : undefined}
+      />
       {clientes.length === 0 ? (
         <Vacio>No tenés clientes asignados.</Vacio>
       ) : (

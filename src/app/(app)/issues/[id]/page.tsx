@@ -17,11 +17,12 @@ import {
   getTarea,
   getUsuarioActual,
   nombreDe,
+  opcionPersona,
   puedeEditarIssue,
   puedeEditarProyecto,
 } from "@/lib/datos";
 import { avisosDefinicion, fecha } from "@/lib/formato";
-import { ROL_LABEL, esBiorg } from "@/lib/types";
+import { esBiorg } from "@/lib/types";
 
 export async function generateMetadata({ params }: PageProps<"/issues/[id]">) {
   const i = await getIssue((await params).id);
@@ -73,11 +74,7 @@ export default async function IssuePage({ params }: PageProps<"/issues/[id]">) {
   const avisos = avisosDefinicion(issue.definicion, evidencias.length);
   const objetivo = issue.objetivoId ? getObjetivo(issue.objetivoId) : undefined;
   const bloqueada = issue.tareaBloqueadaId ? getTarea(issue.tareaBloqueadaId) : undefined;
-  const opcionesEquipo = getEquipo(proyecto).map((p) => ({
-    id: p.id,
-    nombre: p.nombre,
-    detalle: esBiorg(p) ? `BIORG · ${p.puesto ?? ROL_LABEL[p.rol]}` : (p.puesto ?? ROL_LABEL[p.rol]),
-  }));
+  const opcionesEquipo = getEquipo(proyecto).map(opcionPersona);
 
   return (
     <>
