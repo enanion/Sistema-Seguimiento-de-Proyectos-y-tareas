@@ -13,7 +13,13 @@ export async function iniciarSesion(_previo: Resultado, fd: FormData): Promise<R
   if (!email || !password) return { error: "Completá tu email y tu contraseña" };
   const sb = await supabaseUsuario();
   const { error } = await sb.auth.signInWithPassword({ email, password });
-  if (error) return { error: "El email o la contraseña no son correctos" };
+  if (error) {
+    if (error.code === "invalid_credentials") return { error: "El email o la contraseña no son correctos" };
+    if (error.code === "email_not_confirmed") return { error: "Tu email todavía no está confirmado. Pedí un enlace nuevo a quien te invitó." };
+    // Otro problema (por ejemplo, una clave de Supabase mal cargada): se muestra la causa para poder resolverlo.
+    console.error("Error al iniciar sesión:", error);
+    return { error: `No se pudo iniciar sesión (${error.code ?? error.status ?? "error"}): ${error.message}` };
+  }
   redirect("/");
 }
 
