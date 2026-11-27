@@ -82,16 +82,18 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 
 ### Etapa 1 — La base (primera versión usable)
 
-1. Proyecto inicial: Next.js + shadcn/ui + AG Grid + identidad visual BIORG.
-2. Conexión con Supabase: base de datos, inicio de sesión y almacenamiento.
-3. Usuarios, roles y permisos (con aislamiento por cliente).
-4. Alta y edición de **clientes** y **proyectos**.
-5. Carga de **documentos** del proyecto.
-6. **Objetivos** por proyecto → **tareas** con responsable, fecha y estado.
-7. **Entregables** (archivos) vinculados a cada objetivo.
-8. Vista **"Mis tareas"** para cada persona.
-9. Tablero de **avance por proyecto** (porcentaje de tareas y objetivos cumplidos).
-10. Publicación en Vercel.
+- [x] Proyecto inicial: Next.js + shadcn/ui + AG Grid + identidad visual BIORG.
+- [x] Pantallas con datos de ejemplo: inicio, mis tareas, proyectos, clientes.
+- [x] **Objetivos** por proyecto → **tareas** con responsable, fecha y estado (crear y tildar).
+- [x] Vista **"Mis tareas"** con tabla tipo Excel y exportación a CSV.
+- [x] Tablero de **avance por proyecto**.
+- [x] Reglas de permisos por rol en la app (demo con selector de usuario).
+- [x] Esquema de base de datos con permisos por rol (RLS), probado en PostgreSQL.
+- [ ] Conexión con Supabase: base de datos, inicio de sesión y almacenamiento.
+- [ ] Usuarios reales e invitaciones por email.
+- [ ] Alta y edición de **clientes** y **proyectos** desde la app.
+- [ ] Carga real de **documentos** y **entregables**.
+- [ ] Publicación en Vercel.
 
 ### Etapa 2 — Herramientas EOS (incluye procesos y mejora)
 

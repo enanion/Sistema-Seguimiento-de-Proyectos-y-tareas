@@ -1,2 +1,51 @@
-# Sistema-Seguimiento-de-Proyectos-y-tareas
-Aplicación para establecer metas y darle seguimiento. 
+# Sistema de Seguimiento de Proyectos y Tareas
+
+Aplicación web de BIORG para gestionar el trabajo de consultoría con los clientes:
+proyectos, objetivos, tareas con responsables y fechas, documentos y entregables,
+con acceso por persona según su rol. El plan completo está en [`PLAN.md`](PLAN.md).
+
+## Estado actual (Etapa 1, en curso)
+
+Funciona con **datos de ejemplo** mientras se conecta Supabase:
+
+- **Inicio:** resumen de tus tareas y avance de cada proyecto.
+- **Mis tareas:** tabla tipo Excel (AG Grid) con búsqueda, filtros, cambio de estado y exportación a CSV.
+- **Proyectos:** objetivos → tareas (tildar, agregar) y entregables; documentos del proyecto; equipo.
+- **Clientes:** proyectos y personas de cada organización.
+- **Permisos por rol:** abajo a la izquierda hay un selector *"Demo: ver la app como…"* para
+  ver la aplicación como cada persona (consultor, directivo, integrante) y comprobar qué ve cada una.
+
+Los cambios de la demo se guardan en memoria y se pierden al reiniciar el servidor.
+La subida de archivos se activa al conectar Supabase.
+
+## Tecnología
+
+- [Next.js 16](https://nextjs.org) + TypeScript
+- [shadcn/ui](https://ui.shadcn.com) para botones, formularios, menús y ventanas
+- [AG Grid Community](https://www.ag-grid.com) para las tablas
+- [Supabase](https://supabase.com) para base de datos, usuarios y archivos (próximo paso)
+- [Vercel](https://vercel.com) para publicar
+
+## Cómo correrla en una computadora
+
+Requiere [Node.js](https://nodejs.org) 20 o superior.
+
+```bash
+npm install
+npm run dev
+```
+
+Después abrir http://localhost:3000.
+
+## Estructura
+
+| Carpeta | Qué hay |
+|---|---|
+| `src/app/(app)/` | Pantallas: inicio, mis tareas, proyectos, clientes |
+| `src/app/acciones.ts` | Acciones del servidor (cambiar estado, crear tareas y objetivos) con control de permisos |
+| `src/components/` | Componentes propios (menú lateral, tabla de tareas, tarjetas) |
+| `src/components/ui/` | Componentes de shadcn/ui |
+| `src/lib/datos.ts` | Acceso a datos y reglas de visibilidad. Es lo único que cambia al conectar Supabase |
+| `src/lib/datos-ejemplo.ts` | Datos de ejemplo (ficticios) |
+| `supabase/migrations/` | Esquema de la base de datos con permisos por rol (Row Level Security) |
+| `public/brand/` | Logo de BIORG |
