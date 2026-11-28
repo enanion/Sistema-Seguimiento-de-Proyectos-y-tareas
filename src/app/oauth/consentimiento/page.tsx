@@ -16,6 +16,16 @@ export const metadata: Metadata = { title: "Conectar aplicación" };
 
 type Props = PageProps<"/oauth/consentimiento">;
 
+const DOMINIOS_CLAUDE = ["claude.ai", "claude.com", "anthropic.com"];
+
+function dominioDe(url: string): string {
+  try {
+    return new URL(url).hostname;
+  } catch {
+    return "";
+  }
+}
+
 function Aviso({ titulo, texto }: { titulo: string; texto: string }) {
   return (
     <PantallaAcceso titulo={titulo}>
@@ -41,6 +51,9 @@ async function Contenido({ searchParams }: { searchParams: Props["searchParams"]
   if (!("authorization_id" in data)) redirect(data.redirect_url);
 
   const app = data.client.name || "Una aplicación";
+  // El nombre lo elige quien registró la aplicación, así que se muestra también a qué dominio vuelve el permiso.
+  const dominio = dominioDe(data.redirect_uri);
+  const esClaude = DOMINIOS_CLAUDE.some((d) => dominio === d || dominio.endsWith(`.${d}`));
   return (
     <PantallaAcceso titulo={`Conectar ${app}`} bajada="Revisá el pedido antes de permitirlo.">
       <div className="grid gap-4 text-sm">
@@ -48,6 +61,15 @@ async function Contenido({ searchParams }: { searchParams: Props["searchParams"]
           <strong>{app}</strong> quiere entrar a la plataforma de BIORG <strong>con tu usuario</strong>:{" "}
           {u.nombre} ({ROL_LABEL[u.rol]}).
         </p>
+        <p className="rounded-lg border px-3 py-2">
+          El permiso se entrega a: <strong className="break-all">{dominio || "dirección desconocida"}</strong>
+        </p>
+        {!esClaude && (
+          <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-red-700 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+            <strong>Cuidado:</strong> este pedido no vuelve a Claude (claude.ai). Si no lo pediste vos o no conocés ese
+            sitio, tocá Cancelar: quien lo reciba podría entrar a la plataforma con tu usuario.
+          </p>
+        )}
         <ul className="list-disc space-y-1 pl-5 text-muted-foreground">
           <li>Va a poder ver lo mismo que ves vos: tus proyectos, tareas, reuniones, issues y documentos.</li>
           <li>Va a poder cargar y editar tareas, objetivos, reuniones, issues y enlaces, con tus mismos permisos.</li>

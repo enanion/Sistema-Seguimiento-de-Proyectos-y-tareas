@@ -41,6 +41,14 @@ Ante dudas, consultar `node_modules/next/dist/docs/`.
   integrante: los proyectos de cuyo equipo forma parte; solo actualiza sus tareas.
 - La gente del cliente nunca ve lo marcado como `interno`.
 - Si se agrega una regla en la app, agregarla también en SQL (RLS) con una migración nueva, y viceversa.
+- Las funciones de permisos viven en el esquema `privado` (no se publica en la API). Las funciones nuevas
+  van ahí, con `security definer set search_path = public, privado`. Desde la 0004 la base además controla:
+  referencias del mismo proyecto, responsables del equipo, "creado/subido por" no falsificables, nada se muda
+  de proyecto, solo el admin borra proyectos, enlaces solo `https://`.
+- Los enlaces de acceso de alguien que ya entró alguna vez (y cambiarle el email) solo los genera el admin.
+  Las acciones sensibles quedan en la tabla `auditoria` (`E.registrarAuditoria`).
+- Errores: solo se muestra el texto de `ErrorParaUsuario` (`src/lib/errores.ts`) o los `raise exception` de la base;
+  el resto va a los logs y la persona ve un mensaje genérico.
 
 ### Usuarios
 
@@ -64,7 +72,7 @@ npm run build
 ### Servidor MCP (Claude como conector)
 
 - `src/app/api/mcp/route.ts`: servidor MCP sin estado (solo POST, respuestas JSON) con el SDK oficial.
-  Valida el token de Claude (`verificarToken`) y ejecuta todo dentro de `conSesionExterna()`
+  Valida el token de Claude (`verificarToken`: solo tokens OAuth con `client_id`; opcional `MCP_CLIENTES_PERMITIDOS`) y ejecuta todo dentro de `conSesionExterna()`
   (`src/lib/supabase/servidor.ts`): `supabaseUsuario()` y `cargarContexto()` usan ese token en lugar de las cookies,
   así RLS aplica los permisos de la persona.
 - `src/lib/mcp/herramientas.ts`: las herramientas. Lecturas con las funciones de `datos.ts` dentro de `conDatos()`;

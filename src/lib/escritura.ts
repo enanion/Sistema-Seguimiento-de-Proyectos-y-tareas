@@ -10,6 +10,7 @@ import * as ejemplo from "./datos-ejemplo";
 import { MODO_DEMO } from "./supabase/config";
 import { supabaseAdmin, supabaseUsuario } from "./supabase/servidor";
 import { getEvento, getIssueSinControl, getTarea } from "./datos";
+import { ErrorParaUsuario, errorDeGuardado } from "./errores";
 import type {
   Archivo,
   Cliente,
@@ -26,7 +27,7 @@ import type {
 const nuevoId = (prefijo: string) => `${prefijo}-${crypto.randomUUID().slice(0, 8)}`;
 
 function chequear<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {
-  if (r.error) throw new Error(`No se pudo guardar ${que}: ${r.error.message}`);
+  if (r.error) throw errorDeGuardado(`guardar ${que}`, r.error);
   return r.data as T;
 }
 
@@ -243,7 +244,8 @@ export async function crearPersona(d: Omit<Persona, "id">, origen: string): Prom
   }
   const admin = supabaseAdmin();
   const { data, error } = await admin.auth.admin.generateLink({ type: "invite", email: d.email, options: { data: { nombre: d.nombre } } });
-  if (error || !data.user) throw new Error(error?.message.includes("already") ? "Ya hay un usuario con ese email" : `No se pudo crear el usuario: ${error?.message}`);
+  if (error?.message.includes("already")) throw new ErrorParaUsuario("Ya hay un usuario con ese email");
+  if (error || !data.user) throw errorDeGuardado("crear el usuario", error ?? { message: "sin usuario" });
   const r = await admin.from("personas").insert({
     id: data.user.id,
     nombre: d.nombre,
@@ -254,7 +256,7 @@ export async function crearPersona(d: Omit<Persona, "id">, origen: string): Prom
   });
   if (r.error) {
     await admin.auth.admin.deleteUser(data.user.id);
-    throw new Error(`No se pudo guardar la persona: ${r.error.message}`);
+    throw errorDeGuardado("guardar la persona", r.error);
   }
   return enlace(origen, data.properties.hashed_token, "invite");
 }
@@ -263,7 +265,7 @@ export async function crearPersona(d: Omit<Persona, "id">, origen: string): Prom
 export async function enlaceDeAcceso(email: string, origen: string): Promise<string> {
   if (MODO_DEMO) return `${origen}/auth/confirm?demo=1`;
   const { data, error } = await supabaseAdmin().auth.admin.generateLink({ type: "recovery", email });
-  if (error) throw new Error(`No se pudo generar el enlace: ${error.message}`);
+  if (error) throw errorDeGuardado("generar el enlace", error);
   return enlace(origen, data.properties.hashed_token, "recovery");
 }
 
@@ -431,10 +433,11 @@ export async function editarPersona(id: string, emailAnterior: string, c: Cambio
   const admin = supabaseAdmin();
   if (c.email !== emailAnterior) {
     const { error } = await admin.auth.admin.updateUserById(id, { email: c.email, email_confirm: true });
-    if (error) throw new Error(error.message.includes("already") ? "Ya hay un usuario con ese email" : `No se pudo cambiar el email: ${error.message}`);
+    if (error?.message.includes("already")) throw new ErrorParaUsuario("Ya hay un usuario con ese email");
+    if (error) throw errorDeGuardado("cambiar el email", error);
   }
   const r = await admin.from("personas").update({ nombre: c.nombre, email: c.email, rol: c.rol, puesto: c.puesto ?? null }).eq("id", id);
-  if (r.error) throw new Error(`No se pudo guardar la persona: ${r.error.message}`);
+  if (r.error) throw errorDeGuardado("guardar la persona", r.error);
 }
 
 // ---------- Eliminación ----------
@@ -472,13 +475,13 @@ export async function eliminar(tipo: TipoEliminable, id: string) {
   if (tipo === "persona") {
     // Borrar el usuario borra también su fila en "personas".
     const { error } = await supabaseAdmin().auth.admin.deleteUser(id);
-    if (error) throw new Error(`No se pudo dar de baja: ${error.message}`);
+    if (error) throw errorDeGuardado("dar de baja", error);
     return;
   }
   const sb = tipo === "cliente" || tipo === "proyecto" ? supabaseAdmin() : await supabaseUsuario();
   const r = await sb.from(TABLA[tipo]).delete().eq("id", id).select("id");
-  if (r.error) throw new Error(`No se pudo eliminar: ${r.error.message}`);
-  if (!r.data?.length) throw new Error("No se pudo eliminar: no tenés permiso o ya no existe");
+  if (r.error) throw errorDeGuardado("eliminar", r.error);
+  if (!r.data?.length) throw new ErrorParaUsuario("No se pudo eliminar: no tenés permiso o ya no existe");
 }
 
 function eliminarEnMemoria(tipo: TipoEliminable, id: string) {
@@ -524,7 +527,24 @@ export async function editarPerfil(id: string, c: Pick<Persona, "emoji" | "color
   if (MODO_DEMO) return enMemoria(ejemplo.personas, id, c);
   const r = await supabaseAdmin().from("personas").update({ emoji: c.emoji ?? null, color: c.color ?? null }).eq("id", id);
   if (r.error) {
-    if (r.error.message.includes("column")) throw new Error("Falta actualizar la base de datos: corré la migración 0003_avatar.sql en Supabase.");
-    throw new Error(`No se pudo guardar tu perfil: ${r.error.message}`);
+    if (r.error.message.includes("column")) throw new ErrorParaUsuario("Falta actualizar la base de datos: corré la migración 0003_avatar.sql en Supabase.");
+    throw errorDeGuardado("guardar tu perfil", r.error);
   }
+}
+
+// ---------- Seguridad ----------
+
+/** Deja constancia de una acción sensible (quién la hizo, qué y sobre quién). Nunca frena la acción si falla. */
+export async function registrarAuditoria(personaId: string, accion: string, detalle: Record<string, unknown> = {}) {
+  if (MODO_DEMO) return;
+  const r = await supabaseAdmin().from("auditoria").insert({ persona_id: personaId, accion, detalle });
+  if (r.error) console.error("No se pudo registrar en auditoría:", r.error);
+}
+
+/** ¿La persona ya entró alguna vez? (si no, su enlace es una invitación pendiente) */
+export async function yaInicioSesion(personaId: string): Promise<boolean> {
+  if (MODO_DEMO) return false;
+  const { data, error } = await supabaseAdmin().auth.admin.getUserById(personaId);
+  if (error) throw errorDeGuardado("consultar el usuario", error);
+  return !!data.user?.last_sign_in_at;
 }

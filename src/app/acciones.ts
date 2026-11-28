@@ -4,6 +4,7 @@ import { cookies, headers } from "next/headers";
 import { unstable_rethrow } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { enlaceValido, tipoDeEnlace } from "@/lib/formato";
+import { ErrorParaUsuario, mensajeDeError } from "@/lib/errores";
 import * as E from "@/lib/escritura";
 import type { TipoEliminable } from "@/lib/escritura";
 import {
@@ -58,7 +59,11 @@ import {
 type Resultado = { ok?: true; error?: string };
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
-const texto = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim();
+// Largo máximo de cualquier texto (las actas pueden ser largas; los títulos se recortan aparte).
+const MAX_TEXTO = 20000;
+const MAX_TITULO = 300;
+const texto = (fd: FormData, k: string) => String(fd.get(k) ?? "").trim().slice(0, MAX_TEXTO);
+const tituloDe = (fd: FormData, k = "titulo") => texto(fd, k).slice(0, MAX_TITULO);
 const hoy = () => new Date().toISOString().slice(0, 10);
 const listo = (): Resultado => {
   revalidatePath("/", "layout");
@@ -112,7 +117,7 @@ async function nuevaTarea_(fd: FormData): Promise<Resultado & { id?: string }> {
   if (objetivoId && getObjetivo(objetivoId)?.proyectoId !== p.id) return { error: "Objetivo inválido" };
   if (issue && issue.proyectoId !== p.id) return { error: "Issue inválido" };
 
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   const responsableId = texto(fd, "responsableId");
   const fechaLimite = texto(fd, "fechaLimite");
   if (!titulo) return { error: "Escribí qué hay que hacer" };
@@ -141,7 +146,7 @@ async function nuevoObjetivo_(fd: FormData): Promise<Resultado & { id?: string }
   const p = getProyectoSinControl(texto(fd, "proyectoId"));
   if (!p || !puedeEditarProyecto(u, p)) return { error: "No tenés permiso para agregar objetivos" };
 
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   const responsableId = texto(fd, "responsableId");
   const fechaInicio = texto(fd, "fechaInicio");
   const fechaLimite = texto(fd, "fechaLimite");
@@ -162,7 +167,7 @@ async function nuevoEvento_(fd: FormData): Promise<Resultado & { id?: string }> 
   if (!p || !puedeEditarProyecto(u, p)) return { error: "No tenés permiso para registrar eventos" };
 
   const tipo = texto(fd, "tipo") as TipoEvento;
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   const fecha = texto(fd, "fecha");
   const participanteIds = fd.getAll("participanteIds").map(String).filter((id) => delEquipo(p, id));
   if (!(tipo in TIPO_EVENTO_LABEL)) return { error: "Elegí el tipo" };
@@ -204,7 +209,7 @@ async function nuevoIssue_(fd: FormData): Promise<Resultado & { id?: string }> {
   const p = getProyectoSinControl(texto(fd, "proyectoId"));
   if (!p || !puedeVerProyecto(u, p)) return { error: "Proyecto no encontrado" };
 
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   if (!titulo) return { error: "Escribí un título para el problema" };
   const tareaBloqueadaId = texto(fd, "tareaBloqueadaId") || undefined;
   const tarea = tareaBloqueadaId ? getTarea(tareaBloqueadaId) : undefined;
@@ -246,7 +251,7 @@ async function guardarDefinicion_(issueId: string, fd: FormData): Promise<Result
 async function guardarAnalisis_(issueId: string, fd: FormData): Promise<Resultado> {
   const i = await issueEditable(issueId);
   if (!i) return { error: "No tenés permiso para editar este issue" };
-  const porques = fd.getAll("porque").map((v) => String(v).trim()).filter(Boolean).slice(0, 5);
+  const porques = fd.getAll("porque").map((v) => String(v).trim().slice(0, 2000)).filter(Boolean).slice(0, 5);
   await E.actualizarIssue(issueId, {
     porques,
     causaRaiz: texto(fd, "causaRaiz"),
@@ -334,7 +339,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 async function nuevoCliente_(fd: FormData): Promise<Resultado> {
   const u = await getUsuarioActual();
   if (u.rol !== "admin") return { error: "Solo el administrador puede crear clientes" };
-  const nombre = texto(fd, "nombre");
+  const nombre = tituloDe(fd, "nombre");
   if (!nombre) return { error: "Escribí el nombre del cliente" };
   await E.crearCliente({ nombre, rubro: texto(fd, "rubro") });
   return listo();
@@ -358,13 +363,14 @@ async function nuevaPersona_(fd: FormData): Promise<Resultado & { enlace?: strin
     if (rol !== "consultor" && rol !== "admin") return { error: "Elegí el rol" };
   }
 
-  const nombre = texto(fd, "nombre");
+  const nombre = tituloDe(fd, "nombre");
   const email = texto(fd, "email").toLowerCase();
   if (!nombre) return { error: "Escribí el nombre" };
   if (!EMAIL.test(email)) return { error: "Revisá el email" };
   if (emailEnUso(email)) return { error: "Ya hay una persona con ese email" };
 
-  const enlace = await E.crearPersona({ nombre, email, rol, clienteId, puesto: texto(fd, "puesto") || undefined }, await origen());
+  const enlace = await E.crearPersona({ nombre, email, rol, clienteId, puesto: texto(fd, "puesto").slice(0, MAX_TITULO) || undefined }, await origen());
+  await E.registrarAuditoria(u.id, "crear_persona", { email, rol, cliente_id: clienteId });
   revalidatePath("/", "layout");
   return { ok: true, enlace };
 }
@@ -381,7 +387,7 @@ async function guardarProyecto_(fd: FormData): Promise<Resultado & { id?: string
     return { error: "No tenés permiso para crear proyectos en este cliente" };
   }
 
-  const nombre = texto(fd, "nombre");
+  const nombre = tituloDe(fd, "nombre");
   const estado = texto(fd, "estado") as EstadoProyecto;
   const fechaInicio = texto(fd, "fechaInicio");
   const fechaFin = texto(fd, "fechaFin");
@@ -429,7 +435,14 @@ async function generarEnlaceAcceso_(personaId: string): Promise<Resultado & { en
   if (!p) return { error: "Persona no encontrada" };
   const permitido = p.clienteId ? puedeGestionarCliente(u, p.clienteId) : u.rol === "admin";
   if (!permitido) return { error: "No tenés permiso para generar el acceso de esta persona" };
-  return { ok: true, enlace: await E.enlaceDeAcceso(p.email, await origen()) };
+  // Con este enlace se elige una contraseña nueva y se entra como esa persona. Si ya usa la plataforma,
+  // solo el administrador lo puede generar (si no, alguien podría quedarse con la cuenta de otro).
+  if (u.rol !== "admin" && p.id !== u.id && (await E.yaInicioSesion(p.id))) {
+    return { error: "Esta persona ya usa la plataforma. Si perdió su contraseña, pedile el enlace al administrador de BIORG." };
+  }
+  const enlace = await E.enlaceDeAcceso(p.email, await origen());
+  await E.registrarAuditoria(u.id, "generar_enlace_acceso", { persona_id: p.id, email: p.email });
+  return { ok: true, enlace };
 }
 
 // ---------- Edición ----------
@@ -449,7 +462,7 @@ async function editarTarea_(fd: FormData): Promise<Resultado> {
   const t = getTarea(texto(fd, "id"));
   const p = t && proyectoEditable(u, t.proyectoId);
   if (!t || !p || !puedeVerVisibilidad(u, t.visibilidad)) return { error: "No tenés permiso para editar esta tarea" };
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   const responsableId = texto(fd, "responsableId");
   const fechaLimite = texto(fd, "fechaLimite");
   if (!titulo) return { error: "Escribí qué hay que hacer" };
@@ -464,7 +477,7 @@ async function editarObjetivo_(fd: FormData): Promise<Resultado> {
   const o = getObjetivo(texto(fd, "id"));
   const p = o && proyectoEditable(u, o.proyectoId);
   if (!o || !p) return { error: "No tenés permiso para editar este objetivo" };
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   const responsableId = texto(fd, "responsableId");
   const fechaInicio = texto(fd, "fechaInicio");
   const fechaLimite = texto(fd, "fechaLimite");
@@ -482,7 +495,7 @@ async function editarEvento_(fd: FormData): Promise<Resultado> {
   const p = e && proyectoEditable(u, e.proyectoId);
   if (!e || !p || !puedeVerVisibilidad(u, e.visibilidad)) return { error: "No tenés permiso para editar este registro" };
   const tipo = texto(fd, "tipo") as TipoEvento;
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   const fecha = texto(fd, "fecha");
   if (!(tipo in TIPO_EVENTO_LABEL)) return { error: "Elegí el tipo" };
   if (!titulo) return { error: "Escribí un título" };
@@ -526,7 +539,7 @@ async function editarIssue_(fd: FormData): Promise<Resultado> {
   const i = getIssueSinControl(texto(fd, "id"));
   const p = i && getProyectoSinControl(i.proyectoId);
   if (!i || !p || !puedeEditarIssue(u, i)) return { error: "No tenés permiso para editar este issue" };
-  const titulo = texto(fd, "titulo");
+  const titulo = tituloDe(fd);
   const responsableId = texto(fd, "responsableId");
   if (!titulo) return { error: "Escribí un título" };
   if (!delEquipo(p, responsableId)) return { error: "Elegí un responsable del equipo" };
@@ -538,7 +551,7 @@ async function editarCliente_(fd: FormData): Promise<Resultado> {
   const u = await getUsuarioActual();
   const c = getClienteSinControl(texto(fd, "id"));
   if (!c || u.rol !== "admin") return { error: "Solo el administrador puede editar clientes" };
-  const nombre = texto(fd, "nombre");
+  const nombre = tituloDe(fd, "nombre");
   if (!nombre) return { error: "Escribí el nombre del cliente" };
   await E.editarCliente(c.id, { nombre, rubro: texto(fd, "rubro") });
   return listo();
@@ -552,12 +565,24 @@ async function editarPersona_(fd: FormData): Promise<Resultado> {
   const permitidos: Rol[] = p.clienteId ? ["directivo", "integrante"] : ["admin", "consultor"];
   if (!permitidos.includes(rol)) return { error: "Elegí el rol" };
   if (p.id === u.id && rol !== u.rol) return { error: "No podés cambiar tu propio rol" };
-  const nombre = texto(fd, "nombre");
+  const nombre = tituloDe(fd, "nombre");
   const email = texto(fd, "email").toLowerCase();
   if (!nombre) return { error: "Escribí el nombre" };
   if (!EMAIL.test(email)) return { error: "Revisá el email" };
-  if (email !== p.email.toLowerCase() && emailEnUso(email)) return { error: "Ya hay una persona con ese email" };
-  await E.editarPersona(p.id, p.email, { nombre, email, rol, puesto: texto(fd, "puesto") || undefined });
+  const cambiaEmail = email !== p.email.toLowerCase();
+  if (cambiaEmail && emailEnUso(email)) return { error: "Ya hay una persona con ese email" };
+  // Cambiar el email de alguien que ya usa la plataforma permitiría quedarse con su cuenta: solo el admin.
+  if (cambiaEmail && u.rol !== "admin" && (await E.yaInicioSesion(p.id))) {
+    return { error: "Esta persona ya usa la plataforma: para cambiarle el email, pedíselo al administrador de BIORG." };
+  }
+  await E.editarPersona(p.id, p.email, { nombre, email, rol, puesto: texto(fd, "puesto").slice(0, MAX_TITULO) || undefined });
+  if (cambiaEmail || rol !== p.rol) {
+    await E.registrarAuditoria(u.id, "editar_persona", {
+      persona_id: p.id,
+      ...(cambiaEmail && { email_anterior: p.email, email_nuevo: email }),
+      ...(rol !== p.rol && { rol_anterior: p.rol, rol_nuevo: rol }),
+    });
+  }
   return listo();
 }
 
@@ -633,6 +658,7 @@ async function eliminar_(tipo: TipoEliminable, id: string): Promise<Resultado> {
       return sinPermiso;
   }
   await E.eliminar(tipo, id);
+  if (tipo === "persona" || tipo === "cliente" || tipo === "proyecto") await E.registrarAuditoria(u.id, `eliminar_${tipo}`, { id });
   return listo();
 }
 
@@ -654,8 +680,8 @@ function envolver<A extends unknown[], R>(fn: (...a: A) => Promise<R>) {
       return await conDatos(() => fn(...a));
     } catch (e) {
       unstable_rethrow(e);
-      console.error(e);
-      return { error: e instanceof Error ? e.message : "Ocurrió un error inesperado" } as R;
+      if (!(e instanceof ErrorParaUsuario)) console.error(e);
+      return { error: mensajeDeError(e) } as R;
     }
   };
 }

@@ -28,6 +28,7 @@ import {
   nombreDe,
   puedeEditarProyecto,
 } from "@/lib/datos";
+import { mensajeDeError } from "@/lib/errores";
 import { estaVencida, hoyISO, progreso } from "@/lib/formato";
 import {
   CATEGORIA_ARCHIVO_LABEL,
@@ -66,7 +67,7 @@ async function intentar(fn: () => Promise<CallToolResult>): Promise<CallToolResu
     return await fn();
   } catch (e) {
     console.error("MCP:", e);
-    return falla(e instanceof Error ? e.message : "Ocurrió un error inesperado");
+    return falla(mensajeDeError(e));
   }
 }
 
