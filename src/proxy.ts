@@ -4,10 +4,12 @@ import { MODO_DEMO, SUPABASE_PUBLISHABLE_KEY, SUPABASE_URL } from "@/lib/supabas
 
 // Rutas que se pueden ver sin iniciar sesión.
 const PUBLICAS = ["/login", "/auth/"];
+// El servidor MCP y sus datos de descubrimiento se autentican con el token de Claude, no con cookies.
+const SIN_COOKIES = ["/api/mcp", "/.well-known/"];
 
 /** Renueva la sesión de Supabase en cada pedido y manda al login a quien no la tiene. */
 export async function proxy(request: NextRequest) {
-  if (MODO_DEMO) return NextResponse.next();
+  if (MODO_DEMO || SIN_COOKIES.some((p) => request.nextUrl.pathname.startsWith(p))) return NextResponse.next();
 
   let respuesta = NextResponse.next({ request });
   const supabase = createServerClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
@@ -27,6 +29,8 @@ export async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.search = "";
+    // Después de entrar, vuelve a donde quería ir (por ejemplo, la pantalla para conectar Claude).
+    if (ruta !== "/") url.searchParams.set("siguiente", ruta + request.nextUrl.search);
     return NextResponse.redirect(url);
   }
   return respuesta;

@@ -61,10 +61,23 @@ npm run build
 - Para probar SQL/RLS: hay PostgreSQL 16 en el entorno; se puede levantar uno temporal y aplicar las
   migraciones sobre un esquema `auth`/`storage` simulado.
 
+### Servidor MCP (Claude como conector)
+
+- `src/app/api/mcp/route.ts`: servidor MCP sin estado (solo POST, respuestas JSON) con el SDK oficial.
+  Valida el token de Claude (`verificarToken`) y ejecuta todo dentro de `conSesionExterna()`
+  (`src/lib/supabase/servidor.ts`): `supabaseUsuario()` y `cargarContexto()` usan ese token en lugar de las cookies,
+  así RLS aplica los permisos de la persona.
+- `src/lib/mcp/herramientas.ts`: las herramientas. Lecturas con las funciones de `datos.ts` dentro de `conDatos()`;
+  escrituras llamando a las acciones de `acciones.ts` con un `FormData` (mismas validaciones que los formularios).
+  Sin herramientas de eliminar. Si se agrega una acción nueva a la app, evaluar sumarla acá.
+- OAuth: lo emite **Supabase Auth (OAuth Server)**. La app publica `/.well-known/oauth-protected-resource`
+  (apunta a `https://<proyecto>.supabase.co/auth/v1`) y la pantalla de permiso `/oauth/consentimiento`
+  (Authorization Path en Supabase). El proxy no pide cookies en `/api/mcp` ni `/.well-known/`, y el login
+  vuelve a `?siguiente=` después de entrar.
+- Modo demo: sin token; `?como=<id>` elige la persona.
+
 ## Próximo paso pendiente
 
-Construir un **servidor MCP dentro de la app** para que Claude pueda leer y cargar datos como el usuario
-(con sus permisos), agregable como conector personalizado en Claude. Acciones acordadas: listar/buscar
-tareas y proyectos, ver un proyecto, crear y editar tareas y objetivos, registrar reuniones con acta,
-abrir issues con su definición, agregar enlaces de Drive. Sin eliminar por ahora. Autenticación por
-usuario (OAuth) para que Claude actúe como la persona y respete RLS.
+- Probar la conexión real desde Claude contra Production (requiere activar el OAuth Server en Supabase).
+- Posibles herramientas siguientes: editar actas de reuniones, completar el análisis de issues (5 porqués),
+  comentar, y eliminar (con confirmación).

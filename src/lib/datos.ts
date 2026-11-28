@@ -13,7 +13,7 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import * as ejemplo from "./datos-ejemplo";
 import { MODO_DEMO } from "./supabase/config";
-import { supabaseUsuario } from "./supabase/servidor";
+import { getSesionExterna, supabaseUsuario } from "./supabase/servidor";
 import { cargarTablas } from "./supabase/lectura";
 import {
   ROL_LABEL,
@@ -63,17 +63,26 @@ const db = () => ctx().t;
 async function cargarContexto(): Promise<Contexto> {
   // Los datos dependen de quién entra y de la fecha de hoy: siempre se generan al momento del pedido.
   await connection();
+  // Desde el servidor MCP, la persona viene del token de Claude y no de las cookies.
+  const externa = getSesionExterna();
   if (MODO_DEMO) {
-    const id = (await cookies()).get(COOKIE_USUARIO_DEMO)?.value;
+    const id = externa?.userId ?? (await cookies()).get(COOKIE_USUARIO_DEMO)?.value;
     const u = ejemplo.personas.find((p) => p.id === id) ?? ejemplo.personas.find((p) => p.id === "p-cons1")!;
     return { t: ejemplo, u };
   }
   const sb = await supabaseUsuario();
-  const { data } = await sb.auth.getUser();
-  if (!data.user) redirect("/login");
+  let userId = externa?.userId;
+  if (!userId) {
+    const { data } = await sb.auth.getUser();
+    if (!data.user) redirect("/login");
+    userId = data.user.id;
+  }
   const t = await cargarTablas(sb);
-  const u = t.personas.find((p) => p.id === data.user.id);
-  if (!u) redirect("/sin-acceso");
+  const u = t.personas.find((p) => p.id === userId);
+  if (!u) {
+    if (externa) throw new Error("Tu usuario no tiene acceso a la plataforma. Pedile acceso a BIORG.");
+    redirect("/sin-acceso");
+  }
   return { t, u };
 }
 

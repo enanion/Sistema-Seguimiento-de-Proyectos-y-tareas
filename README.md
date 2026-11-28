@@ -65,6 +65,31 @@ Pasos en Supabase:
 para mandarle por WhatsApp o email; con él elige su contraseña. El botón con la llave junto a cada persona
 genera un enlace nuevo (sirve también si olvidó la contraseña).
 
+## Conectar Claude (servidor MCP)
+
+La app tiene un servidor MCP en `/api/mcp` para usarla desde Claude como **conector personalizado**.
+Cada persona se conecta con **su propio usuario**: Claude ve y hace lo mismo que esa persona, con sus permisos.
+
+Qué puede hacer Claude: ver quién está conectado, listar y buscar proyectos y tareas, ver un proyecto completo,
+crear y editar tareas y objetivos, registrar reuniones con su acta (y las tareas que surgieron), abrir issues
+con su definición y agregar enlaces de Drive. **No puede eliminar nada.**
+
+Pasos en Supabase (una sola vez):
+
+1. Authentication → **OAuth Server**: activarlo.
+   - *Authorization Path*: `/oauth/consentimiento`
+   - Activar el registro dinámico de aplicaciones (*Dynamic client registration* / *Allow dynamic OAuth apps*).
+2. Authentication → URL Configuration: revisar que *Site URL* sea la dirección de Production de la app.
+
+Pasos en Claude (cada persona):
+
+1. Configuración → Conectores → **Agregar conector personalizado**.
+2. Nombre: `BIORG`. URL: `https://<dirección-de-la-app>/api/mcp`.
+3. Tocar *Conectar*: se abre la app, se inicia sesión y se toca **Permitir**.
+
+En modo demo (Preview) el servidor MCP no pide inicio de sesión y usa los datos de ejemplo;
+con `/api/mcp?como=p-c1-2` se elige la persona.
+
 ## Cómo correrla en una computadora
 
 Requiere [Node.js](https://nodejs.org) 20 o superior.

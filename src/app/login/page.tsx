@@ -12,8 +12,13 @@ const ERRORES: Record<string, string> = {
 };
 
 async function Formulario({ searchParams }: { searchParams: PageProps<"/login">["searchParams"] }) {
-  const { error } = await searchParams;
-  return <FormLogin errorInicial={typeof error === "string" ? ERRORES[error] : undefined} />;
+  const { error, siguiente } = await searchParams;
+  return (
+    <FormLogin
+      errorInicial={typeof error === "string" ? ERRORES[error] : undefined}
+      siguiente={typeof siguiente === "string" ? siguiente : undefined}
+    />
+  );
 }
 
 export default function LoginPage({ searchParams }: PageProps<"/login">) {

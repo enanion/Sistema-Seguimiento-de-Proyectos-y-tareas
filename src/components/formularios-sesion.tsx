@@ -15,10 +15,11 @@ function Error({ mensaje }: { mensaje?: string }) {
   );
 }
 
-export function FormLogin({ errorInicial }: { errorInicial?: string }) {
+export function FormLogin({ errorInicial, siguiente }: { errorInicial?: string; siguiente?: string }) {
   const [estado, accion, pendiente] = useActionState(iniciarSesion, { error: errorInicial });
   return (
     <form action={accion} className="grid gap-4">
+      {siguiente && <input type="hidden" name="siguiente" value={siguiente} />}
       <div className="grid gap-2">
         <Label htmlFor="email">Email</Label>
         <Input id="email" name="email" type="email" autoComplete="email" required autoFocus />

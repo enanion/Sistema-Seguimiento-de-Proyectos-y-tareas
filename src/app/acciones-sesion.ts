@@ -20,7 +20,9 @@ export async function iniciarSesion(_previo: Resultado, fd: FormData): Promise<R
     console.error("Error al iniciar sesión:", error);
     return { error: `No se pudo iniciar sesión (${error.code ?? error.status ?? "error"}): ${error.message}` };
   }
-  redirect("/");
+  // Solo rutas internas de la app (evita que un enlace mande a otro sitio).
+  const siguiente = String(fd.get("siguiente") ?? "");
+  redirect(siguiente.startsWith("/") && !siguiente.startsWith("//") && !siguiente.startsWith("/\\") ? siguiente : "/");
 }
 
 export async function cerrarSesion() {
