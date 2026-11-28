@@ -22,10 +22,23 @@ type Fila = Record<string, unknown>;
 const txt = (v: unknown) => (v == null ? "" : String(v));
 const opc = (v: unknown) => (v == null || v === "" ? undefined : String(v));
 
+// Supabase devuelve como máximo 1000 filas por consulta: se lee en páginas para no perder datos sin aviso.
+const PAGINA = 1000;
+const ORDEN: Record<string, string[]> = {
+  proyecto_participantes: ["proyecto_id", "persona_id"],
+  evento_participantes: ["evento_id", "persona_id"],
+};
+
 async function todas(sb: SupabaseClient, tabla: string): Promise<Fila[]> {
-  const { data, error } = await sb.from(tabla).select("*");
-  if (error) throw new Error(`No se pudo leer "${tabla}": ${error.message}`);
-  return (data ?? []) as Fila[];
+  const filas: Fila[] = [];
+  for (let desde = 0; ; desde += PAGINA) {
+    let q = sb.from(tabla).select("*");
+    for (const col of ORDEN[tabla] ?? ["id"]) q = q.order(col);
+    const { data, error } = await q.range(desde, desde + PAGINA - 1);
+    if (error) throw new Error(`No se pudo leer "${tabla}": ${error.message}`);
+    filas.push(...((data ?? []) as Fila[]));
+    if (!data || data.length < PAGINA) return filas;
+  }
 }
 
 function agrupar(filas: Fila[], clave: string, valor: string): Map<string, string[]> {

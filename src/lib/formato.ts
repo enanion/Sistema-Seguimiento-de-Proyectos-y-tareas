@@ -61,7 +61,8 @@ export function tipoDeEnlace(url: string): TipoEnlace {
 export function enlaceValido(url: string): boolean {
   try {
     const u = new URL(url);
-    return u.protocol === "https:" || u.protocol === "http:";
+    // Solo https: los enlaces http viajan sin cifrar y se pueden alterar en el camino.
+    return u.protocol === "https:" && !!u.hostname;
   } catch {
     return false;
   }

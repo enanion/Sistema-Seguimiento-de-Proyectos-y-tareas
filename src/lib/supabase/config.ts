@@ -24,3 +24,12 @@ export const SUPABASE_PUBLISHABLE_KEY = (process.env.NEXT_PUBLIC_SUPABASE_PUBLIS
  */
 export const MODO_DEMO =
   process.env.NEXT_PUBLIC_MODO_DEMO === "1" || !SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY;
+
+// En Production nunca se entra en modo demo: sin login, con "ver la app como…" y el servidor MCP sin token,
+// la app quedaría abierta. Si faltan las variables (o alguien activó la demo), es mejor que falle.
+if (MODO_DEMO && process.env.VERCEL_ENV === "production") {
+  throw new Error(
+    "Production quedó en modo demo: revisá en Vercel las variables NEXT_PUBLIC_SUPABASE_URL y " +
+      "NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, y que NEXT_PUBLIC_MODO_DEMO no esté en Production.",
+  );
+}

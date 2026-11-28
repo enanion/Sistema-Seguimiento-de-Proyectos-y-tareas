@@ -30,13 +30,33 @@ export function supabaseConToken(token: string): SupabaseClient {
   });
 }
 
-/** Devuelve el id de la persona dueña del token, o null si el token no es válido o venció. */
+/**
+ * Devuelve el id de la persona dueña del token, o null si el token no es válido, venció o no fue emitido
+ * para una aplicación conectada por OAuth (por ejemplo, el token de la sesión web de la persona no sirve).
+ * Si está la variable MCP_CLIENTES_PERMITIDOS (ids de aplicaciones OAuth separados por coma), solo se aceptan esas.
+ */
 export async function verificarToken(token: string): Promise<string | null> {
   const sb = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
   });
   const { data, error } = await sb.auth.getUser(token);
-  return error || !data.user ? null : data.user.id;
+  if (error || !data.user) return null;
+  // Supabase ya validó el token; acá solo se lee para qué aplicación se emitió.
+  const clienteId = clienteOAuthDe(token);
+  if (!clienteId) return null;
+  const permitidos = (process.env.MCP_CLIENTES_PERMITIDOS ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  if (permitidos.length && !permitidos.includes(clienteId)) return null;
+  return data.user.id;
+}
+
+/** El "client_id" del token: solo lo tienen los tokens que Supabase emite por OAuth. */
+function clienteOAuthDe(token: string): string | null {
+  try {
+    const datos = JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString("utf8"));
+    return typeof datos.client_id === "string" && datos.client_id ? datos.client_id : null;
+  } catch {
+    return null;
+  }
 }
 
 /** Cliente con la sesión de quien está usando la app: la base de datos aplica sus permisos (RLS). */
