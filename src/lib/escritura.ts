@@ -176,13 +176,14 @@ export async function actualizarIssue(id: string, c: Partial<Pick<Issue, "defini
   chequear(await sb.from("issues").update(fila).eq("id", id), "el issue");
 }
 
-export async function crearArchivo(d: Omit<Archivo, "id" | "subidoPorId" | "fecha"> & { subidoPorId: string; fecha: string }) {
+export async function crearArchivo(d: Omit<Archivo, "id" | "subidoPorId" | "fecha"> & { subidoPorId: string; fecha: string }): Promise<string> {
   if (MODO_DEMO) {
-    ejemplo.archivos.push({ ...d, id: nuevoId("a") });
-    return;
+    const id = nuevoId("a");
+    ejemplo.archivos.push({ ...d, id });
+    return id;
   }
   const sb = await supabaseUsuario();
-  chequear(
+  const fila = chequear(
     await sb.from("archivos").insert({
       proyecto_id: d.proyectoId,
       nombre: d.nombre,
@@ -194,9 +195,10 @@ export async function crearArchivo(d: Omit<Archivo, "id" | "subidoPorId" | "fech
       objetivo_id: nulo(d.objetivoId),
       evento_id: nulo(d.eventoId),
       issue_id: nulo(d.issueId),
-    }),
+    }).select("id").single<{ id: string }>(),
     "el enlace",
   );
+  return String(fila.id);
 }
 
 export async function crearComentario(d: Omit<Comentario, "id">) {

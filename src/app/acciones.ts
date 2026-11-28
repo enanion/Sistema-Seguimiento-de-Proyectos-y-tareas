@@ -96,7 +96,7 @@ async function cambiarEstadoTarea_(tareaId: string, estado: EstadoTarea): Promis
   return listo();
 }
 
-async function nuevaTarea_(fd: FormData): Promise<Resultado> {
+async function nuevaTarea_(fd: FormData): Promise<Resultado & { id?: string }> {
   const u = await getUsuarioActual();
   const p = getProyectoSinControl(texto(fd, "proyectoId"));
   if (!p) return { error: "Proyecto no encontrado" };
@@ -119,7 +119,9 @@ async function nuevaTarea_(fd: FormData): Promise<Resultado> {
   if (!delEquipo(p, responsableId)) return { error: "Elegí un responsable del equipo" };
   if (!FECHA.test(fechaLimite)) return { error: "Elegí una fecha límite" };
 
-  await E.crearTarea({
+  if (eventoId && getEvento(eventoId)?.proyectoId !== p.id) return { error: "Reunión inválida" };
+
+  const id = await E.crearTarea({
     proyectoId: p.id,
     objetivoId,
     issueId,
@@ -129,12 +131,12 @@ async function nuevaTarea_(fd: FormData): Promise<Resultado> {
     fechaLimite,
     visibilidad: visibilidadPara(u, texto(fd, "visibilidad")),
   });
-  return listo();
+  return { ...listo(), id };
 }
 
 // ---------- Objetivos ----------
 
-async function nuevoObjetivo_(fd: FormData): Promise<Resultado> {
+async function nuevoObjetivo_(fd: FormData): Promise<Resultado & { id?: string }> {
   const u = await getUsuarioActual();
   const p = getProyectoSinControl(texto(fd, "proyectoId"));
   if (!p || !puedeEditarProyecto(u, p)) return { error: "No tenés permiso para agregar objetivos" };
@@ -148,13 +150,13 @@ async function nuevoObjetivo_(fd: FormData): Promise<Resultado> {
   if (!FECHA.test(fechaInicio) || !FECHA.test(fechaLimite)) return { error: "Elegí las fechas de inicio y límite" };
   if (fechaLimite < fechaInicio) return { error: "La fecha límite no puede ser anterior al inicio" };
 
-  await E.crearObjetivo({ proyectoId: p.id, titulo, descripcion: texto(fd, "descripcion"), responsableId, fechaInicio, fechaLimite });
-  return listo();
+  const id = await E.crearObjetivo({ proyectoId: p.id, titulo, descripcion: texto(fd, "descripcion"), responsableId, fechaInicio, fechaLimite });
+  return { ...listo(), id };
 }
 
 // ---------- Línea de tiempo ----------
 
-async function nuevoEvento_(fd: FormData): Promise<Resultado> {
+async function nuevoEvento_(fd: FormData): Promise<Resultado & { id?: string }> {
   const u = await getUsuarioActual();
   const p = getProyectoSinControl(texto(fd, "proyectoId"));
   if (!p || !puedeEditarProyecto(u, p)) return { error: "No tenés permiso para registrar eventos" };
@@ -167,7 +169,7 @@ async function nuevoEvento_(fd: FormData): Promise<Resultado> {
   if (!titulo) return { error: "Escribí un título" };
   if (!FECHA.test(fecha)) return { error: "Elegí la fecha" };
 
-  await E.crearEvento({
+  const id = await E.crearEvento({
     proyectoId: p.id,
     tipo,
     titulo,
@@ -176,12 +178,25 @@ async function nuevoEvento_(fd: FormData): Promise<Resultado> {
     resumen: texto(fd, "resumen"),
     visibilidad: visibilidadPara(u, texto(fd, "visibilidad")),
   });
-  return listo();
+  return { ...listo(), id };
 }
 
 // ---------- Issues ----------
 
 const DEFINICION_VACIA: DefinicionProblema = { esperado: "", real: "", donde: "", cuando: "", magnitud: "", origen: "" };
+
+function definicionDesde(fd: FormData): DefinicionProblema {
+  const origen = texto(fd, "origen");
+  return {
+    ...DEFINICION_VACIA,
+    esperado: texto(fd, "esperado"),
+    real: texto(fd, "real"),
+    donde: texto(fd, "donde"),
+    cuando: texto(fd, "cuando"),
+    magnitud: texto(fd, "magnitud"),
+    origen: origen in ORIGEN_PROBLEMA_LABEL ? (origen as OrigenProblema) : "",
+  };
+}
 
 /** Cualquiera que vea el proyecto puede reportar un problema. */
 async function nuevoIssue_(fd: FormData): Promise<Resultado & { id?: string }> {
@@ -206,7 +221,8 @@ async function nuevoIssue_(fd: FormData): Promise<Resultado & { id?: string }> {
     visibilidad: visibilidadPara(u, texto(fd, "visibilidad")),
     objetivoId: objetivoId && getObjetivo(objetivoId)?.proyectoId === p.id ? objetivoId : undefined,
     tareaBloqueadaId,
-    definicion: { ...DEFINICION_VACIA, real: texto(fd, "real") },
+    // El formulario de la app manda solo "real"; el servidor MCP puede mandar la definición completa.
+    definicion: definicionDesde(fd),
     porques: [],
     causaRaiz: "",
   });
@@ -223,17 +239,7 @@ async function issueEditable(id: string) {
 async function guardarDefinicion_(issueId: string, fd: FormData): Promise<Resultado> {
   const i = await issueEditable(issueId);
   if (!i) return { error: "No tenés permiso para editar este issue" };
-  const origen = texto(fd, "origen");
-  await E.actualizarIssue(issueId, {
-    definicion: {
-      esperado: texto(fd, "esperado"),
-      real: texto(fd, "real"),
-      donde: texto(fd, "donde"),
-      cuando: texto(fd, "cuando"),
-      magnitud: texto(fd, "magnitud"),
-      origen: origen in ORIGEN_PROBLEMA_LABEL ? (origen as OrigenProblema) : "",
-    },
-  });
+  await E.actualizarIssue(issueId, { definicion: definicionDesde(fd) });
   return listo();
 }
 
@@ -261,7 +267,7 @@ async function cambiarEstadoIssue_(issueId: string, estado: EstadoIssue): Promis
 // ---------- Documentos (enlaces) ----------
 
 /** Agrega un enlace a un documento o carpeta (Google Drive u otro lugar). */
-async function agregarEnlace_(fd: FormData): Promise<Resultado> {
+async function agregarEnlace_(fd: FormData): Promise<Resultado & { id?: string }> {
   const u = await getUsuarioActual();
   const p = getProyectoSinControl(texto(fd, "proyectoId"));
   if (!p || !puedeVerProyecto(u, p)) return { error: "Proyecto no encontrado" };
@@ -280,8 +286,9 @@ async function agregarEnlace_(fd: FormData): Promise<Resultado> {
   const eventoId = texto(fd, "eventoId") || undefined;
   if (issueId && getIssueSinControl(issueId)?.proyectoId !== p.id) return { error: "Issue inválido" };
   if (objetivoId && getObjetivo(objetivoId)?.proyectoId !== p.id) return { error: "Objetivo inválido" };
+  if (eventoId && getEvento(eventoId)?.proyectoId !== p.id) return { error: "Reunión inválida" };
 
-  await E.crearArchivo({
+  const id = await E.crearArchivo({
     proyectoId: p.id,
     nombre,
     url,
@@ -295,7 +302,7 @@ async function agregarEnlace_(fd: FormData): Promise<Resultado> {
     objetivoId,
     eventoId,
   });
-  return listo();
+  return { ...listo(), id };
 }
 
 // ---------- Comentarios ----------
