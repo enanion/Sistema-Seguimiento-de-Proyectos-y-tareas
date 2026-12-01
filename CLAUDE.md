@@ -90,7 +90,7 @@ npm run build
 
 ## Próximo paso pendiente
 
-- Correr `supabase/migrations/0005_fichas_personas.sql` en el SQL Editor de Supabase (fichas de personas).
+- Correr `supabase/migrations/0006_arreglo_editar_reuniones.sql` en el SQL Editor de Supabase (editar reuniones fallaba).
 - Probar la conexión real desde Claude contra Production (requiere activar el OAuth Server en Supabase).
 - Posibles herramientas siguientes: editar la ficha propia y cargar ausencias, editar actas de reuniones, completar el análisis de issues (5 porqués),
   comentar, y eliminar (con confirmación).
