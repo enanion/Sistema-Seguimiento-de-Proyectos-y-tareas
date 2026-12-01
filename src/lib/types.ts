@@ -266,6 +266,8 @@ export type TipoDatoPersona =
   | "web"
   | "facturacion"
   | "documento"
+  | "calendario"
+  | "horario"
   | "otro";
 
 export const TIPO_DATO_LABEL: Record<TipoDatoPersona, string> = {
@@ -277,6 +279,8 @@ export const TIPO_DATO_LABEL: Record<TipoDatoPersona, string> = {
   web: "Sitio web",
   facturacion: "Datos para facturar",
   documento: "Documento",
+  calendario: "Calendario conectado",
+  horario: "Horario en que toma reuniones",
   otro: "Otro dato",
 };
 
@@ -290,11 +294,16 @@ export const TIPO_DATO_AYUDA: Record<TipoDatoPersona, string> = {
   web: "La dirección completa, que empiece con https://",
   facturacion: "Razón social, CUIT, condición frente al IVA, CBU o alias… lo que necesiten para pagarte o facturarte.",
   documento: "El enlace a un documento en Drive (CV, constancia de CUIT, presentación…).",
+  calendario: "La dirección en formato iCal de un calendario que comparte solo disponible/ocupado.",
+  horario: "Los días y el horario en que podés tener reuniones.",
   otro: "Cualquier otro dato útil.",
 };
 
+/** Datos que se cargan con su propio formulario (no con el general de "Agregar a mi ficha"). */
+export const TIPOS_DATO_ESPECIALES: TipoDatoPersona[] = ["calendario", "horario"];
+
 /** Tipos cuyo valor es un enlace (https). */
-export const TIPOS_DATO_ENLACE: TipoDatoPersona[] = ["agenda", "linkedin", "web", "documento"];
+export const TIPOS_DATO_ENLACE: TipoDatoPersona[] = ["agenda", "linkedin", "web", "documento", "calendario"];
 
 export type DatoPersona = {
   id: string;

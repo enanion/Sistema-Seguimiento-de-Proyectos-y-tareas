@@ -279,6 +279,14 @@ export const datosPersona: DatoPersona[] = [
   { id: "dp-9", personaId: "p-cons2", tipo: "linkedin", etiqueta: "", valor: "https://www.linkedin.com/in/demo-sofia-medina", visibilidad: "compartido", fecha: "2026-10-01" },
   { id: "dp-10", personaId: "p-c1-1", tipo: "whatsapp", etiqueta: "", valor: "+54 9 342 555 0202", visibilidad: "compartido", fecha: "2026-09-05" },
   { id: "dp-11", personaId: "p-c1-1", tipo: "facturacion", etiqueta: "Datos de la empresa", valor: "Metalúrgica Del Litoral S.A.\nCUIT 30-00000000-0\nResponsable inscripto", visibilidad: "compartido", fecha: "2026-09-05" },
+  // Calendarios conectados (en la demo no se descargan: se generan ocupados de ejemplo) y horarios de reunión.
+  { id: "dp-13", personaId: "p-cons1", tipo: "calendario", etiqueta: "Metalúrgica", valor: "https://calendar.google.com/calendar/ical/demo-martin-metalurgica/public/basic.ics", visibilidad: "interno", fecha: "2026-11-01" },
+  { id: "dp-14", personaId: "p-cons1", tipo: "calendario", etiqueta: "Lácteos", valor: "https://calendar.google.com/calendar/ical/demo-martin-lacteos/public/basic.ics", visibilidad: "interno", fecha: "2026-11-01" },
+  { id: "dp-15", personaId: "p-cons1", tipo: "horario", etiqueta: "", valor: '{"dias":[1,2,3,4,5],"desde":"09:00","hasta":"17:00"}', visibilidad: "compartido", fecha: "2026-11-01" },
+  { id: "dp-16", personaId: "p-cons3", tipo: "calendario", etiqueta: "Personal", valor: "https://calendar.google.com/calendar/ical/demo-pablo/public/basic.ics", visibilidad: "interno", fecha: "2026-11-01" },
+  { id: "dp-17", personaId: "p-c1-1", tipo: "calendario", etiqueta: "Trabajo", valor: "https://outlook.office365.com/owa/calendar/demo-jorge/calendar.ics", visibilidad: "interno", fecha: "2026-11-01" },
+  { id: "dp-18", personaId: "p-c1-1", tipo: "horario", etiqueta: "", valor: '{"dias":[1,2,3,4],"desde":"08:00","hasta":"16:00"}', visibilidad: "compartido", fecha: "2026-11-01" },
+  { id: "dp-19", personaId: "p-c1-2", tipo: "calendario", etiqueta: "Planta", valor: "https://calendar.google.com/calendar/ical/demo-carla/public/basic.ics", visibilidad: "interno", fecha: "2026-11-01" },
   { id: "dp-12", personaId: "p-c1-1", tipo: "documento", etiqueta: "Organigrama firmado", valor: "https://drive.google.com/file/d/demo-organigrama-firmado/view", visibilidad: "compartido", fecha: "2026-09-10" },
 ];
 

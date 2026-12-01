@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { enlaceValido, tipoDeEnlace } from "@/lib/formato";
 import { ErrorParaUsuario, mensajeDeError } from "@/lib/errores";
 import * as E from "@/lib/escritura";
+import { ErrorCalendario, probarCalendario } from "@/lib/disponibilidad";
+import { horarioValido, normalizarCalendario, type Horario } from "@/lib/horario";
 import type { TipoEliminable } from "@/lib/escritura";
 import {
   COOKIE_USUARIO_DEMO,
@@ -17,6 +19,7 @@ import {
   getClienteSinControl,
   getComentario,
   getDatoPersona,
+  getDatosPersona,
   getEvento,
   getIssueSinControl,
   getNotaPersona,
@@ -633,6 +636,40 @@ async function guardarDatoPersona_(fd: FormData): Promise<Resultado> {
   if (!(tipo in TIPO_DATO_LABEL)) return { error: "Elegí qué dato es" };
   const valor = texto(fd, "valor").slice(0, 4000);
   let etiqueta = texto(fd, "etiqueta").slice(0, 200);
+
+  // Horario de reuniones: se arma con los días tildados y la franja; hay uno solo por persona.
+  if (tipo === "horario") {
+    const h: Horario = {
+      dias: fd.getAll("dias").map(Number).filter((d) => Number.isInteger(d)).sort(),
+      desde: texto(fd, "desde"),
+      hasta: texto(fd, "hasta"),
+    };
+    if (!h.dias.length) return { error: "Tildá al menos un día" };
+    if (!horarioValido(h)) return { error: "Revisá el horario: la hora de fin tiene que ser posterior a la de inicio" };
+    const actual = existente ?? getDatosPersona(u, u.id).find((d) => d.tipo === "horario");
+    const datos = { tipo, etiqueta: "", valor: JSON.stringify(h), visibilidad: "compartido" as Visibilidad };
+    if (actual) await E.editarDatoPersona(actual.id, datos);
+    else await E.crearDatoPersona(u.id, datos);
+    return listo();
+  }
+
+  // Calendario conectado: solo de Google, Outlook o iCloud, y se prueba que se pueda leer antes de guardarlo.
+  if (tipo === "calendario") {
+    const url = normalizarCalendario(valor);
+    if (!url) return { error: "Pegá la dirección en formato iCal de tu calendario de Google, Outlook o iCloud (empieza con https:// o webcal://)" };
+    try {
+      await probarCalendario(url);
+    } catch (e) {
+      if (e instanceof ErrorCalendario) return { error: e.message };
+      throw e;
+    }
+    // Nadie más ve la dirección: se guarda como interna y la base solo se la muestra a su dueño.
+    const datos = { tipo, etiqueta: etiqueta || "Calendario", valor: url, visibilidad: "interno" as Visibilidad };
+    if (existente) await E.editarDatoPersona(existente.id, datos);
+    else await E.crearDatoPersona(u.id, datos);
+    return listo();
+  }
+
   if (!valor) return { error: "Completá el dato" };
   if (TIPOS_DATO_ENLACE.includes(tipo)) {
     if (!enlaceValido(valor)) return { error: "Pegá un enlace válido (que empiece con https://)" };

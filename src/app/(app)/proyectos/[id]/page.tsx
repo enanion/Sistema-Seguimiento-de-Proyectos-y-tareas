@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import {
   AlertTriangleIcon,
   CalendarIcon,
+  CalendarSearchIcon,
   ChevronRightIcon,
   ClipboardListIcon,
   FlagIcon,
@@ -18,6 +19,7 @@ import {
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   AvatarPersona,
   BarraProgreso,
@@ -119,26 +121,33 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
         titulo={proyecto.nombre}
         bajada={proyecto.descripcion}
         acciones={
-          editable ? (
-            <>
-              <DialogoProyecto
-                clienteId={cliente.id}
-                nombreCliente={cliente.nombre}
-                proyecto={proyecto}
-                biorg={getPersonas().filter(esBiorg).map(opcionPersona)}
-                delCliente={getPersonas().filter((p) => p.clienteId === cliente.id).map(opcionPersona)}
-              />
-              {usuario.rol === "admin" && (
-                <BotonEliminar
-                  tipo="proyecto"
-                  id={proyecto.id}
-                  nombre={`el proyecto "${proyecto.nombre}"`}
-                  advertencia="Se borran también sus objetivos, tareas, reuniones, issues, documentos y comentarios."
-                  irA={`/clientes/${cliente.id}`}
+          <>
+            <Button asChild variant="outline">
+              <Link href={`/buscar-horario?proyecto=${proyecto.id}`}>
+                <CalendarSearchIcon /> Buscar horario
+              </Link>
+            </Button>
+            {editable && (
+              <>
+                <DialogoProyecto
+                  clienteId={cliente.id}
+                  nombreCliente={cliente.nombre}
+                  proyecto={proyecto}
+                  biorg={getPersonas().filter(esBiorg).map(opcionPersona)}
+                  delCliente={getPersonas().filter((p) => p.clienteId === cliente.id).map(opcionPersona)}
                 />
-              )}
-            </>
-          ) : undefined
+                {usuario.rol === "admin" && (
+                  <BotonEliminar
+                    tipo="proyecto"
+                    id={proyecto.id}
+                    nombre={`el proyecto "${proyecto.nombre}"`}
+                    advertencia="Se borran también sus objetivos, tareas, reuniones, issues, documentos y comentarios."
+                    irA={`/clientes/${cliente.id}`}
+                  />
+                )}
+              </>
+            )}
+          </>
         }
       />
 
