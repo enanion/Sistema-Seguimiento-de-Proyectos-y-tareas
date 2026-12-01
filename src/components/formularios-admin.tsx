@@ -191,6 +191,7 @@ export function DialogoProyecto({
     if (!proyecto && id) router.push(`/proyectos/${id}`);
   });
   const equipo = new Set(proyecto?.participanteIds ?? []);
+  const roles = proyecto?.rolesEquipo ?? {};
 
   return (
     <Dialog open={d.abierto} onOpenChange={d.setAbierto}>
@@ -260,8 +261,14 @@ export function DialogoProyecto({
           <fieldset className="grid gap-2">
             <legend className="mb-1 text-sm font-medium">Equipo del proyecto</legend>
             <p className="text-xs text-muted-foreground">
-              Solo las personas del equipo ven el proyecto (además del administrador y los directivos del cliente).
+              Solo las personas del equipo ven el proyecto (además del administrador y los directivos del cliente). Al lado de
+              cada uno podés anotar su rol en este proyecto (opcional).
             </p>
+            <datalist id={u + "roles"}>
+              {["Consultor líder", "Consultora líder", "Apoyo", "Referente del cliente", "Sponsor", "Dueño del proceso"].map((r) => (
+                <option key={r} value={r} />
+              ))}
+            </datalist>
             <div className="grid gap-4 sm:grid-cols-2">
               {[
                 { titulo: "BIORG", lista: biorg },
@@ -272,14 +279,25 @@ export function DialogoProyecto({
                   {g.lista.length === 0 ? (
                     <p className="text-xs text-muted-foreground italic">Todavía no hay personas cargadas.</p>
                   ) : (
-                    <div className="grid max-h-48 gap-2 overflow-y-auto">
+                    <div className="grid max-h-56 gap-2 overflow-y-auto">
                       {g.lista.map((p) => (
-                        <label key={p.id} className="flex items-center gap-2 text-sm">
-                          <Checkbox name="participanteIds" value={p.id} defaultChecked={equipo.has(p.id)} />
-                          <span className="min-w-0 truncate">
-                            {p.nombre} <span className="text-xs text-muted-foreground">· {p.detalle}</span>
-                          </span>
-                        </label>
+                        <div key={p.id} className="flex items-center gap-2">
+                          <label className="flex min-w-0 flex-1 items-center gap-2 text-sm">
+                            <Checkbox name="participanteIds" value={p.id} defaultChecked={equipo.has(p.id)} />
+                            <span className="min-w-0 truncate" title={p.detalle}>
+                              {p.nombre}
+                            </span>
+                          </label>
+                          <Input
+                            name={`rol_${p.id}`}
+                            defaultValue={roles[p.id]}
+                            list={u + "roles"}
+                            maxLength={80}
+                            placeholder="Rol"
+                            aria-label={`Rol de ${p.nombre} en el proyecto`}
+                            className="h-7 w-28 shrink-0 text-xs sm:w-32"
+                          />
+                        </div>
                       ))}
                     </div>
                   )}

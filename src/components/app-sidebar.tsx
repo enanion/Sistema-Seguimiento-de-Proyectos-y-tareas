@@ -9,6 +9,7 @@ import {
   Building2Icon,
   CalendarDaysIcon,
   ChevronsUpDownIcon,
+  IdCardIcon,
   KeyRoundIcon,
   LogOutIcon,
   SmileIcon,
@@ -44,7 +45,7 @@ import { cerrarSesion } from "@/app/acciones-sesion";
 import { DialogoPerfil } from "@/components/perfil";
 import { claseFondoAvatar } from "@/components/comunes";
 import { iniciales } from "@/lib/formato";
-import { ROL_LABEL, type Cliente, type Persona } from "@/lib/types";
+import { ROL_LABEL, esBiorg, type Cliente, type Persona } from "@/lib/types";
 
 const NAV = [
   { href: "/", label: "Inicio", icon: HomeIcon },
@@ -68,7 +69,7 @@ export function AppSidebar({
   demo: boolean;
 }) {
   const pathname = usePathname();
-  const nav = usuario.rol === "admin" ? [...NAV, { href: "/equipo", label: "Equipo BIORG", icon: UsersIcon }] : NAV;
+  const nav = esBiorg(usuario) ? [...NAV, { href: "/equipo", label: "Equipo BIORG", icon: UsersIcon }] : NAV;
   const activo = (href: string) => (href === "/" ? pathname === "/" : pathname.startsWith(href));
 
   return (
@@ -185,8 +186,13 @@ function MenuCuenta({ usuario }: { usuario: Persona }) {
               <span className="block truncate text-xs text-muted-foreground">{usuario.email}</span>
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem asChild>
+              <Link href={`/personas/${usuario.id}`}>
+                <IdCardIcon /> Mi ficha
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setPerfil(true)}>
-              <SmileIcon /> Mi perfil
+              <SmileIcon /> Cambiar avatar
             </DropdownMenuItem>
             <DropdownMenuItem asChild>
               <Link href="/nueva-contrasena">
@@ -226,8 +232,13 @@ function SelectorUsuarioDemo({ usuario, personas }: { usuario: Persona; personas
             </SidebarMenuButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent side="top" align="start" className="max-h-[70vh] w-72 overflow-y-auto">
+            <DropdownMenuItem asChild>
+              <Link href={`/personas/${usuario.id}`}>
+                <IdCardIcon /> Mi ficha
+              </Link>
+            </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => setPerfil(true)}>
-              <SmileIcon /> Mi perfil
+              <SmileIcon /> Cambiar avatar
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">

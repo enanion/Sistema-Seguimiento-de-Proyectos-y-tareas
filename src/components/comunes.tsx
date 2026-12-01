@@ -20,20 +20,26 @@ export function Encabezado({
   bajada,
   antetitulo,
   acciones,
+  avatar,
 }: {
   titulo: string;
   bajada?: React.ReactNode;
   antetitulo?: React.ReactNode;
   acciones?: React.ReactNode;
+  /** Imagen a la izquierda del título (por ejemplo, el avatar en la ficha de una persona). */
+  avatar?: React.ReactNode;
 }) {
   return (
     <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
+      <div className="flex min-w-0 items-center gap-4">
+        {avatar}
+        <div className="min-w-0">
         {antetitulo && (
           <div className="mb-1 text-xs font-semibold tracking-wider text-brand-teal-dark uppercase">{antetitulo}</div>
         )}
         <h1 className="text-2xl font-bold tracking-tight text-brand-navy md:text-3xl dark:text-foreground">{titulo}</h1>
         {bajada && <p className="mt-1 text-muted-foreground">{bajada}</p>}
+        </div>
       </div>
       {acciones && <div className="flex shrink-0 gap-2">{acciones}</div>}
     </div>

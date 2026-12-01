@@ -3,10 +3,13 @@
 
 import type {
   Archivo,
+  Ausencia,
   Cliente,
   Comentario,
+  DatoPersona,
   Evento,
   Issue,
+  NotaPersona,
   Objetivo,
   Persona,
   Proyecto,
@@ -56,6 +59,7 @@ export const proyectos: Proyecto[] = [
     fechaFin: "2027-03-31",
     responsableId: "p-cons1",
     participanteIds: ["p-cons1", "p-cons3", "p-c1-1", "p-c1-2", "p-c1-3", "p-c1-4"],
+    rolesEquipo: { "p-cons1": "Consultor líder", "p-cons3": "Apoyo en calidad", "p-c1-1": "Referente del cliente" },
   },
   {
     id: "pr-2",
@@ -78,6 +82,7 @@ export const proyectos: Proyecto[] = [
     fechaFin: "2027-01-31",
     responsableId: "p-cons2",
     participanteIds: ["p-cons2", "p-cons1", "p-c2-1", "p-c2-2", "p-c2-3"],
+    rolesEquipo: { "p-cons2": "Consultora líder", "p-c2-1": "Referente del cliente" },
   },
   {
     id: "pr-4",
@@ -259,4 +264,30 @@ export const comentarios: Comentario[] = [
   { id: "cm-2", entidad: "issue", entidadId: "i-1", autorId: "p-c1-1", texto: "De acuerdo. Lucía puede juntar los números de cada área.", fecha: "2026-11-13T18:02:00Z", visibilidad: "compartido" },
   { id: "cm-3", entidad: "issue", entidadId: "i-1", autorId: "p-cons3", texto: "Ojo: el socio de comercial no quiere mostrar márgenes. Hablarlo aparte antes.", fecha: "2026-11-14T10:45:00Z", visibilidad: "interno" },
   { id: "cm-4", entidad: "evento", entidadId: "ev-6", autorId: "p-c1-2", texto: "Subí las fotos de la puesta a punto del turno tarde.", fecha: "2026-11-18T20:10:00Z", visibilidad: "compartido" },
+];
+
+// Fichas de las personas: datos que carga cada una, notas internas de BIORG y ausencias.
+export const datosPersona: DatoPersona[] = [
+  { id: "dp-1", personaId: "p-cons1", tipo: "presentacion", etiqueta: "", valor: "Consultor EOS certificado. Acompaño a empresas familiares a ordenar su gestión.", visibilidad: "compartido", fecha: "2026-09-01" },
+  { id: "dp-2", personaId: "p-cons1", tipo: "agenda", etiqueta: "", valor: "https://calendly.com/demo-martin/30min", visibilidad: "compartido", fecha: "2026-09-01" },
+  { id: "dp-3", personaId: "p-cons1", tipo: "linkedin", etiqueta: "", valor: "https://www.linkedin.com/in/demo-martin-rios", visibilidad: "compartido", fecha: "2026-09-01" },
+  { id: "dp-4", personaId: "p-cons1", tipo: "whatsapp", etiqueta: "", valor: "+54 9 341 555 0101", visibilidad: "compartido", fecha: "2026-09-01" },
+  { id: "dp-5", personaId: "p-cons1", tipo: "facturacion", etiqueta: "", valor: "Martín Ríos — Monotributo\nCUIT 20-00000000-0\nAlias: demo.martin.rios", visibilidad: "compartido", fecha: "2026-09-01" },
+  { id: "dp-6", personaId: "p-cons1", tipo: "documento", etiqueta: "CV de Martín", valor: "https://drive.google.com/file/d/demo-cv-martin/view", visibilidad: "compartido", fecha: "2026-09-02" },
+  { id: "dp-7", personaId: "p-cons1", tipo: "telefono", etiqueta: "Celular personal", valor: "+54 341 555 0199", visibilidad: "interno", fecha: "2026-09-02" },
+  { id: "dp-8", personaId: "p-cons2", tipo: "agenda", etiqueta: "", valor: "https://calendar.google.com/calendar/appointments/demo-sofia", visibilidad: "compartido", fecha: "2026-10-01" },
+  { id: "dp-9", personaId: "p-cons2", tipo: "linkedin", etiqueta: "", valor: "https://www.linkedin.com/in/demo-sofia-medina", visibilidad: "compartido", fecha: "2026-10-01" },
+  { id: "dp-10", personaId: "p-c1-1", tipo: "whatsapp", etiqueta: "", valor: "+54 9 342 555 0202", visibilidad: "compartido", fecha: "2026-09-05" },
+  { id: "dp-11", personaId: "p-c1-1", tipo: "facturacion", etiqueta: "Datos de la empresa", valor: "Metalúrgica Del Litoral S.A.\nCUIT 30-00000000-0\nResponsable inscripto", visibilidad: "compartido", fecha: "2026-09-05" },
+  { id: "dp-12", personaId: "p-c1-1", tipo: "documento", etiqueta: "Organigrama firmado", valor: "https://drive.google.com/file/d/demo-organigrama-firmado/view", visibilidad: "compartido", fecha: "2026-09-10" },
+];
+
+export const notasPersona: NotaPersona[] = [
+  { id: "np-1", personaId: "p-c1-1", autorId: "p-cons1", texto: "Decide rápido, pero prefiere ver números antes de las reuniones. Mandarle el resumen el día anterior.", fecha: "2026-10-09T14:00:00Z" },
+  { id: "np-2", personaId: "p-c1-4", autorId: "p-cons3", texto: "Muy ordenada con los datos. Es la mejor aliada para juntar la información de cada área.", fecha: "2026-11-14T11:00:00Z" },
+];
+
+export const ausencias: Ausencia[] = [
+  { id: "au-1", personaId: "p-cons1", desde: "2026-12-22", hasta: "2027-01-05", motivo: "Vacaciones", visibilidad: "compartido" },
+  { id: "au-2", personaId: "p-c1-2", desde: "2026-12-14", hasta: "2026-12-16", motivo: "Capacitación fuera de la planta", visibilidad: "compartido" },
 ];

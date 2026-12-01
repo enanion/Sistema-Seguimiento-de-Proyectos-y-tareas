@@ -45,6 +45,10 @@ Ante dudas, consultar `node_modules/next/dist/docs/`.
   van ahí, con `security definer set search_path = public, privado`. Desde la 0004 la base además controla:
   referencias del mismo proyecto, responsables del equipo, "creado/subido por" no falsificables, nada se muda
   de proyecto, solo el admin borra proyectos, enlaces solo `https://`.
+- Fichas de personas (migración 0005): `persona_datos` y `persona_ausencias` solo las edita su dueño (ni el admin);
+  lo "interno" ahí lo ven BIORG y la propia persona. `persona_notas`: solo BIORG, y nunca las notas sobre uno mismo.
+  "Quién ve a quién" vive en `privado.puede_ver_persona` (y en `puedeVerPersona` de `datos.ts`).
+  Las tablas nuevas se leen como opcionales en `lectura.ts` (si falta la migración, la app sigue andando).
 - Los enlaces de acceso de alguien que ya entró alguna vez (y cambiarle el email) solo los genera el admin.
   Las acciones sensibles quedan en la tabla `auditoria` (`E.registrarAuditoria`).
 - Errores: solo se muestra el texto de `ErrorParaUsuario` (`src/lib/errores.ts`) o los `raise exception` de la base;
@@ -86,6 +90,7 @@ npm run build
 
 ## Próximo paso pendiente
 
+- Correr `supabase/migrations/0005_fichas_personas.sql` en el SQL Editor de Supabase (fichas de personas).
 - Probar la conexión real desde Claude contra Production (requiere activar el OAuth Server en Supabase).
-- Posibles herramientas siguientes: editar actas de reuniones, completar el análisis de issues (5 porqués),
+- Posibles herramientas siguientes: editar la ficha propia y cargar ausencias, editar actas de reuniones, completar el análisis de issues (5 porqués),
   comentar, y eliminar (con confirmación).

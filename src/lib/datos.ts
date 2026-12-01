@@ -19,10 +19,13 @@ import {
   ROL_LABEL,
   esBiorg,
   type Archivo,
+  type Ausencia,
   type Cliente,
   type Comentario,
+  type DatoPersona,
   type Evento,
   type Issue,
+  type NotaPersona,
   type Objetivo,
   type Persona,
   type Proyecto,
@@ -43,6 +46,9 @@ export type Tablas = {
   issues: Issue[];
   archivos: Archivo[];
   comentarios: Comentario[];
+  datosPersona: DatoPersona[];
+  notasPersona: NotaPersona[];
+  ausencias: Ausencia[];
 };
 
 type Contexto = { t: Tablas; u: Persona };
@@ -355,7 +361,7 @@ export function getProyectosDePersona(personaId: string): Proyecto[] {
 export type ItemCalendario = {
   id: string;
   fecha: string;
-  clase: "evento" | "tarea" | "objetivo";
+  clase: "evento" | "tarea" | "objetivo" | "ausencia";
   titulo: string;
   detalle: string;
   href: string;
@@ -365,7 +371,15 @@ export type ItemCalendario = {
   visibilidad: Visibilidad;
 };
 
-/** Reuniones, vencimientos de tareas y de objetivos entre dos fechas (inclusive), visibles para el usuario. */
+const fechaCorta = (iso: string) => iso.split("-").reverse().join("/");
+
+function diaSiguiente(dia: string): string {
+  const d = new Date(dia + "T00:00:00Z");
+  d.setUTCDate(d.getUTCDate() + 1);
+  return d.toISOString().slice(0, 10);
+}
+
+/** Reuniones, vencimientos de tareas y de objetivos, y ausencias, entre dos fechas (inclusive), visibles para el usuario. */
 export function getItemsCalendario(
   u: Persona,
   desde: string,
@@ -429,7 +443,30 @@ export function getItemsCalendario(
       visibilidad: "compartido",
     });
   }
-  const orden = { evento: 0, objetivo: 1, tarea: 2 };
+  // Ausencias: de la gente del equipo de los proyectos filtrados (o solo las propias, con "solo lo mío").
+  const equipoVisible = new Set(proyectos.flatMap((p) => p.participanteIds));
+  equipoVisible.add(u.id);
+  for (const a of db().ausencias) {
+    if (a.hasta < desde || a.desde > hasta || !verDatoPersona(u, a)) continue;
+    if (filtro.soloMios ? a.personaId !== u.id : !equipoVisible.has(a.personaId)) continue;
+    const nombre = nombreDe(a.personaId);
+    const fin = a.hasta < hasta ? a.hasta : hasta;
+    for (let dia = a.desde > desde ? a.desde : desde; dia <= fin; dia = diaSiguiente(dia)) {
+      items.push({
+        id: a.id,
+        fecha: dia,
+        clase: "ausencia",
+        titulo: `${nombre}: ${a.motivo || "no disponible"}`,
+        detalle: `Del ${fechaCorta(a.desde)} al ${fechaCorta(a.hasta)}`,
+        href: `/personas/${a.personaId}`,
+        proyecto: "Ausencia",
+        hecho: false,
+        vencido: false,
+        visibilidad: a.visibilidad,
+      });
+    }
+  }
+  const orden = { ausencia: -1, evento: 0, objetivo: 1, tarea: 2 };
   return items.sort((a, b) => a.fecha.localeCompare(b.fecha) || orden[a.clase] - orden[b.clase]);
 }
 
@@ -439,4 +476,135 @@ export function getArchivo(id: string): Archivo | undefined {
 
 export function getComentario(id: string): Comentario | undefined {
   return db().comentarios.find((c) => c.id === id);
+}
+
+// ---------- Fichas de las personas ----------
+// Misma regla que la base de datos (privado.puede_ver_persona):
+//   yo mismo; el admin ve a todos; la gente de mi organización; el equipo BIORG ve a todo BIORG;
+//   quien ve algún proyecto de un cliente ve a la gente de ese cliente; y quien comparte proyecto conmigo.
+
+export function puedeVerPersona(u: Persona, p: Persona): boolean {
+  if (p.id === u.id || u.rol === "admin") return true;
+  if (p.clienteId && p.clienteId === u.clienteId) return true;
+  if (!p.clienteId && esBiorg(u)) return true;
+  return db().proyectos.some(
+    (x) => puedeVerProyecto(u, x) && ((p.clienteId && x.clienteId === p.clienteId) || x.participanteIds.includes(p.id)),
+  );
+}
+
+/** Persona por id, solo si el usuario actual la puede ver. */
+export async function getPersonaVisible(id: string): Promise<Persona | undefined> {
+  const u = await getUsuarioActual();
+  const p = getPersona(id);
+  return p && puedeVerPersona(u, p) ? p : undefined;
+}
+
+/** Datos de la ficha: los ve la propia persona; el resto, si la puede ver y (si es interno) si es de BIORG. */
+function verDatoPersona(u: Persona, d: { personaId: string; visibilidad: Visibilidad }): boolean {
+  if (d.personaId === u.id) return true;
+  const p = getPersona(d.personaId);
+  return !!p && puedeVerPersona(u, p) && puedeVerVisibilidad(u, d.visibilidad);
+}
+
+export function getDatosPersona(u: Persona, personaId: string): DatoPersona[] {
+  return db().datosPersona.filter((d) => d.personaId === personaId && verDatoPersona(u, d));
+}
+
+export function getDatoPersona(id: string): DatoPersona | undefined {
+  return db().datosPersona.find((d) => d.id === id);
+}
+
+/** Enlace para reservar una reunión con la persona (el primero que cargó y el usuario puede ver). */
+export function agendaDe(u: Persona, personaId: string): string | undefined {
+  return getDatosPersona(u, personaId).find((d) => d.tipo === "agenda")?.valor;
+}
+
+/** Las notas internas solo las ve el equipo BIORG, y nunca las notas sobre uno mismo. */
+export function puedeVerNotas(u: Persona, p: Persona): boolean {
+  return esBiorg(u) && p.id !== u.id && puedeVerPersona(u, p);
+}
+
+export function getNotasPersona(u: Persona, personaId: string): NotaPersona[] {
+  const p = getPersona(personaId);
+  if (!p || !puedeVerNotas(u, p)) return [];
+  return db().notasPersona.filter((n) => n.personaId === personaId).sort((a, b) => b.fecha.localeCompare(a.fecha));
+}
+
+export function getNotaPersona(id: string): NotaPersona | undefined {
+  return db().notasPersona.find((n) => n.id === id);
+}
+
+/** Ausencias de una persona que el usuario puede ver, de la más próxima a la más lejana (sin las ya terminadas). */
+export function getAusencias(u: Persona, personaId: string, incluirPasadas = false): Ausencia[] {
+  const hoy = new Date().toISOString().slice(0, 10);
+  return db().ausencias
+    .filter((a) => a.personaId === personaId && verDatoPersona(u, a) && (incluirPasadas || a.hasta >= hoy))
+    .sort((a, b) => a.desde.localeCompare(b.desde));
+}
+
+export function getAusencia(id: string): Ausencia | undefined {
+  return db().ausencias.find((a) => a.id === id);
+}
+
+/** Si la persona está ausente hoy o lo va a estar en los próximos días, esa ausencia. */
+export function ausenciaCercana(u: Persona, personaId: string, dias = 14): Ausencia | undefined {
+  const limite = new Date(Date.now() + dias * 86400000).toISOString().slice(0, 10);
+  return getAusencias(u, personaId).find((a) => a.desde <= limite);
+}
+
+export type CargaDeTrabajo = {
+  pendientes: number;
+  enCurso: number;
+  vencidas: number;
+  hechas: number;
+  /** Tareas abiertas, de la más urgente a la menos. */
+  abiertas: Tarea[];
+};
+
+/** Tareas de una persona que el usuario puede ver, para medir su carga de trabajo. */
+export function cargaDeTrabajo(u: Persona, personaId: string): CargaDeTrabajo {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const suyas = db().tareas.filter((t) => t.responsableId === personaId && verItem(u, t));
+  const abiertas = suyas.filter((t) => t.estado !== "hecha").sort((a, b) => a.fechaLimite.localeCompare(b.fechaLimite));
+  return {
+    pendientes: suyas.filter((t) => t.estado === "pendiente").length,
+    enCurso: suyas.filter((t) => t.estado === "en_curso").length,
+    vencidas: abiertas.filter((t) => t.fechaLimite < hoy).length,
+    hechas: suyas.length - abiertas.length,
+    abiertas,
+  };
+}
+
+export type ItemActividad = {
+  id: string;
+  fecha: string;
+  tipo: "reunion" | "documento" | "comentario";
+  texto: string;
+  proyecto: string;
+  href: string;
+  visibilidad: Visibilidad;
+};
+
+/** Lo último que hizo una persona en los proyectos que el usuario puede ver. */
+export function getActividad(u: Persona, personaId: string, limite = 10): ItemActividad[] {
+  const hoy = new Date().toISOString().slice(0, 10);
+  const nombreProyecto = (id: string) => getProyectoSinControl(id)?.nombre ?? "";
+  const items: ItemActividad[] = [];
+  for (const e of db().eventos) {
+    if (!e.participanteIds.includes(personaId) || e.fecha > hoy || !verItem(u, e)) continue;
+    items.push({ id: e.id, fecha: e.fecha, tipo: "reunion", texto: `Participó en “${e.titulo}”`, proyecto: nombreProyecto(e.proyectoId), href: `/proyectos/${e.proyectoId}?tab=linea`, visibilidad: e.visibilidad });
+  }
+  for (const a of db().archivos) {
+    if (a.subidoPorId !== personaId || !verItem(u, a)) continue;
+    items.push({ id: a.id, fecha: a.fecha, tipo: "documento", texto: `Agregó “${a.nombre}”`, proyecto: nombreProyecto(a.proyectoId), href: `/proyectos/${a.proyectoId}?tab=documentos`, visibilidad: a.visibilidad });
+  }
+  for (const c of db().comentarios) {
+    if (c.autorId !== personaId || !puedeVerVisibilidad(u, c.visibilidad)) continue;
+    const { proyecto, visibilidad } = proyectoDeEntidad(c.entidad, c.entidadId);
+    if (!proyecto || !visibilidad || !puedeVerProyecto(u, proyecto) || !puedeVerVisibilidad(u, visibilidad)) continue;
+    const href = c.entidad === "issue" ? `/issues/${c.entidadId}` : `/proyectos/${proyecto.id}${c.entidad === "evento" ? "?tab=linea" : ""}`;
+    const texto = c.texto.length > 90 ? `${c.texto.slice(0, 90)}…` : c.texto;
+    items.push({ id: c.id, fecha: c.fecha.slice(0, 10), tipo: "comentario", texto: `Comentó: “${texto}”`, proyecto: proyecto.nombre, href, visibilidad: c.visibilidad });
+  }
+  return items.sort((a, b) => b.fecha.localeCompare(a.fecha)).slice(0, limite);
 }

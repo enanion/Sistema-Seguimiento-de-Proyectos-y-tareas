@@ -13,10 +13,13 @@ import {
   emailEnUso,
   modoDemo,
   getArchivo,
+  getAusencia,
   getClienteSinControl,
   getComentario,
+  getDatoPersona,
   getEvento,
   getIssueSinControl,
+  getNotaPersona,
   getObjetivo,
   getPersona,
   getPersonas,
@@ -29,6 +32,7 @@ import {
   puedeEditarIssue,
   puedeEditarProyecto,
   puedeGestionarCliente,
+  puedeVerNotas,
   puedeVerProyecto,
   puedeVerVisibilidad,
 } from "@/lib/datos";
@@ -38,6 +42,8 @@ import {
   ESTADO_ISSUE_LABEL,
   ESTADO_PROYECTO_LABEL,
   ORIGEN_PROBLEMA_LABEL,
+  TIPO_DATO_LABEL,
+  TIPOS_DATO_ENLACE,
   TIPO_ENLACE_LABEL,
   TIPO_EVENTO_LABEL,
   esBiorg,
@@ -51,6 +57,7 @@ import {
   type Persona,
   type Proyecto,
   type Rol,
+  type TipoDatoPersona,
   type TipoEntidad,
   type TipoEvento,
   type Visibilidad,
@@ -375,6 +382,8 @@ async function nuevaPersona_(fd: FormData): Promise<Resultado & { enlace?: strin
   return { ok: true, enlace };
 }
 
+const MAX_ROL_EQUIPO = 80;
+
 /** Crea un proyecto (sin proyectoId) o edita uno existente (con proyectoId). */
 async function guardarProyecto_(fd: FormData): Promise<Resultado & { id?: string }> {
   const u = await getUsuarioActual();
@@ -408,6 +417,13 @@ async function guardarProyecto_(fd: FormData): Promise<Resultado & { id?: string
   // Quien lo crea o edita no se puede sacar a sí mismo (si no, dejaría de verlo).
   if (u.rol === "consultor") equipo.add(u.id);
 
+  // Rol de cada uno en este proyecto (opcional): llega como "rol_<id de la persona>".
+  const rolesEquipo: Record<string, string> = {};
+  for (const id of equipo) {
+    const rol = texto(fd, `rol_${id}`).slice(0, MAX_ROL_EQUIPO);
+    if (rol) rolesEquipo[id] = rol;
+  }
+
   const datos = {
     nombre,
     descripcion: texto(fd, "descripcion"),
@@ -416,6 +432,7 @@ async function guardarProyecto_(fd: FormData): Promise<Resultado & { id?: string
     fechaFin,
     responsableId,
     participanteIds: [...equipo],
+    rolesEquipo,
   };
 
   if (existente) {
@@ -600,12 +617,90 @@ async function guardarPerfil_(fd: FormData): Promise<Resultado> {
   return listo();
 }
 
+// ---------- Ficha de cada persona ----------
+// Cada persona edita solo su propia ficha (ni siquiera el administrador cambia la de otro).
+
+const TELEFONO = /^\+?\d[\d ().-]{5,24}$/;
+
+/** Agrega un dato a la ficha propia (sin id) o edita uno existente (con id). */
+async function guardarDatoPersona_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const id = texto(fd, "id");
+  const existente = id ? getDatoPersona(id) : undefined;
+  if (id && existente?.personaId !== u.id) return { error: "Solo podés cambiar los datos de tu propia ficha" };
+
+  const tipo = texto(fd, "tipo") as TipoDatoPersona;
+  if (!(tipo in TIPO_DATO_LABEL)) return { error: "Elegí qué dato es" };
+  const valor = texto(fd, "valor").slice(0, 4000);
+  let etiqueta = texto(fd, "etiqueta").slice(0, 200);
+  if (!valor) return { error: "Completá el dato" };
+  if (TIPOS_DATO_ENLACE.includes(tipo)) {
+    if (!enlaceValido(valor)) return { error: "Pegá un enlace válido (que empiece con https://)" };
+    if (tipo === "documento" && !etiqueta) etiqueta = TIPO_ENLACE_LABEL[tipoDeEnlace(valor)];
+  }
+  if ((tipo === "whatsapp" || tipo === "telefono") && (!TELEFONO.test(valor) || valor.replace(/\D/g, "").length < 6)) {
+    return { error: "Revisá el número: solo números, espacios y el + del código de país" };
+  }
+  // En la ficha propia cualquiera puede elegir: lo ven todos los que pueden ver la ficha, o solo el equipo BIORG.
+  const visibilidad: Visibilidad = texto(fd, "visibilidad") === "interno" ? "interno" : "compartido";
+
+  const datos = { tipo, etiqueta, valor, visibilidad };
+  if (existente) await E.editarDatoPersona(existente.id, datos);
+  else await E.crearDatoPersona(u.id, datos);
+  return listo();
+}
+
+/** El equipo BIORG deja una nota interna sobre una persona (nunca la ve la gente del cliente ni la propia persona). */
+async function nuevaNotaPersona_(personaId: string, fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const p = getPersona(personaId);
+  if (!p || !puedeVerNotas(u, p)) return { error: "No tenés permiso para dejar notas sobre esta persona" };
+  const t = texto(fd, "texto").slice(0, 4000);
+  if (!t) return { error: "Escribí la nota" };
+  await E.crearNotaPersona({ personaId: p.id, autorId: u.id, texto: t, fecha: new Date().toISOString() });
+  return listo();
+}
+
+/** Cada persona carga sus propias ausencias (vacaciones, licencias, viajes). */
+async function nuevaAusencia_(fd: FormData): Promise<Resultado> {
+  const u = await getUsuarioActual();
+  const desde = texto(fd, "desde");
+  const hasta = texto(fd, "hasta") || desde;
+  if (!FECHA.test(desde) || !FECHA.test(hasta)) return { error: "Elegí las fechas" };
+  if (hasta < desde) return { error: "La fecha de vuelta no puede ser anterior a la de salida" };
+  if (hasta < hoy()) return { error: "Esa ausencia ya terminó" };
+  await E.crearAusencia({
+    personaId: u.id,
+    desde,
+    hasta,
+    motivo: texto(fd, "motivo").slice(0, 300),
+    visibilidad: texto(fd, "visibilidad") === "interno" ? "interno" : "compartido",
+  });
+  return listo();
+}
+
 // ---------- Eliminación ----------
 
 async function eliminar_(tipo: TipoEliminable, id: string): Promise<Resultado> {
   const u = await getUsuarioActual();
   const sinPermiso = { error: "No tenés permiso para eliminar esto" };
   switch (tipo) {
+    case "dato_persona": {
+      if (getDatoPersona(id)?.personaId !== u.id) return { error: "Solo podés borrar los datos de tu propia ficha" };
+      break;
+    }
+    case "ausencia": {
+      if (getAusencia(id)?.personaId !== u.id) return { error: "Solo podés borrar tus propias ausencias" };
+      break;
+    }
+    case "nota_persona": {
+      const n = getNotaPersona(id);
+      const p = n && getPersona(n.personaId);
+      if (!n || !p || !puedeVerNotas(u, p) || (n.autorId !== u.id && u.rol !== "admin")) {
+        return { error: "Solo podés borrar tus propias notas" };
+      }
+      break;
+    }
     case "tarea": {
       const t = getTarea(id);
       if (!t || !proyectoEditable(u, t.proyectoId) || !puedeVerVisibilidad(u, t.visibilidad)) return sinPermiso;
@@ -757,4 +852,13 @@ export async function eliminar(...a: Parameters<typeof eliminar_>) {
 }
 export async function guardarPerfil(...a: Parameters<typeof guardarPerfil_>) {
   return envolver(guardarPerfil_)(...a);
+}
+export async function guardarDatoPersona(...a: Parameters<typeof guardarDatoPersona_>) {
+  return envolver(guardarDatoPersona_)(...a);
+}
+export async function nuevaNotaPersona(...a: Parameters<typeof nuevaNotaPersona_>) {
+  return envolver(nuevaNotaPersona_)(...a);
+}
+export async function nuevaAusencia(...a: Parameters<typeof nuevaAusencia_>) {
+  return envolver(nuevaAusencia_)(...a);
 }

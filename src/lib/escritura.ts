@@ -13,11 +13,14 @@ import { getEvento, getIssueSinControl, getTarea } from "./datos";
 import { ErrorParaUsuario, errorDeGuardado } from "./errores";
 import type {
   Archivo,
+  Ausencia,
   Cliente,
   Comentario,
+  DatoPersona,
   EstadoTarea,
   Evento,
   Issue,
+  NotaPersona,
   Objetivo,
   Persona,
   Proyecto,
@@ -26,7 +29,17 @@ import type {
 
 const nuevoId = (prefijo: string) => `${prefijo}-${crypto.randomUUID().slice(0, 8)}`;
 
-function chequear<T>(r: { data: T | null; error: { message: string } | null }, que: string): T {
+type ErrorBase = { message: string; code?: string };
+
+/** ¿Falta una tabla o columna? Pasa si todavía no se corrió en Supabase una migración nueva. */
+const faltaEsquema = (e: ErrorBase) => ["42P01", "42703", "PGRST204", "PGRST205"].includes(e.code ?? "");
+const FALTA_MIGRACION = "Falta actualizar la base de datos: corré en Supabase la migración 0005_fichas_personas.sql.";
+
+function chequear<T>(r: { data: T | null; error: ErrorBase | null }, que: string): T {
+  if (r.error && faltaEsquema(r.error)) {
+    console.error(`No se pudo guardar ${que}:`, r.error);
+    throw new ErrorParaUsuario(FALTA_MIGRACION);
+  }
   if (r.error) throw errorDeGuardado(`guardar ${que}`, r.error);
   return r.data as T;
 }
@@ -300,7 +313,7 @@ export async function crearProyecto(d: DatosProyecto): Promise<string> {
     "el proyecto",
   );
   const id = String(fila.id);
-  await guardarEquipo(id, d.participanteIds);
+  await guardarEquipo(id, d.participanteIds, d.rolesEquipo);
   return id;
 }
 
@@ -324,17 +337,35 @@ export async function actualizarProyecto(id: string, d: Omit<DatosProyecto, "cli
       .eq("id", id),
     "el proyecto",
   );
-  await guardarEquipo(id, d.participanteIds);
+  await guardarEquipo(id, d.participanteIds, d.rolesEquipo);
 }
 
-async function guardarEquipo(proyectoId: string, personaIds: string[]) {
+/**
+ * Guarda el equipo: primero agrega o actualiza a quienes quedan (con su rol en el proyecto) y después saca al resto.
+ * Así, si algo falla a mitad de camino, nadie queda afuera del proyecto por error.
+ */
+async function guardarEquipo(proyectoId: string, personaIds: string[], roles: Record<string, string> = {}) {
   const admin = supabaseAdmin();
-  chequear(await admin.from("proyecto_participantes").delete().eq("proyecto_id", proyectoId), "el equipo");
-  if (personaIds.length) {
-    chequear(
-      await admin.from("proyecto_participantes").insert(personaIds.map((persona_id) => ({ proyecto_id: proyectoId, persona_id }))),
-      "el equipo",
-    );
+  const tabla = () => admin.from("proyecto_participantes");
+  const filas = personaIds.map((persona_id) => ({ proyecto_id: proyectoId, persona_id, rol_en_proyecto: roles[persona_id] || null }));
+  let sinRoles = false;
+  if (filas.length) {
+    let r = await tabla().upsert(filas, { onConflict: "proyecto_id,persona_id" });
+    // Antes de la migración 0005 no existe la columna del rol: se guarda el equipo sin roles.
+    if (r.error && faltaEsquema(r.error)) {
+      sinRoles = true;
+      r = await tabla().upsert(filas.map(({ proyecto_id, persona_id }) => ({ proyecto_id, persona_id })), {
+        onConflict: "proyecto_id,persona_id",
+        ignoreDuplicates: true,
+      });
+    }
+    chequear(r, "el equipo");
+  }
+  let sacar = tabla().delete().eq("proyecto_id", proyectoId);
+  if (personaIds.length) sacar = sacar.not("persona_id", "in", `(${personaIds.join(",")})`);
+  chequear(await sacar, "el equipo");
+  if (sinRoles && Object.values(roles).some(Boolean)) {
+    throw new ErrorParaUsuario(`Se guardó el proyecto, pero no los roles del equipo. ${FALTA_MIGRACION}`);
   }
 }
 
@@ -443,6 +474,9 @@ export async function editarPersona(id: string, emailAnterior: string, c: Cambio
 // ---------- Eliminación ----------
 
 export type TipoEliminable =
+  | "dato_persona"
+  | "nota_persona"
+  | "ausencia"
   | "tarea"
   | "objetivo"
   | "evento"
@@ -454,6 +488,9 @@ export type TipoEliminable =
   | "proyecto";
 
 const TABLA: Record<TipoEliminable, string> = {
+  dato_persona: "persona_datos",
+  nota_persona: "persona_notas",
+  ausencia: "persona_ausencias",
   tarea: "tareas",
   objetivo: "objetivos",
   evento: "eventos",
@@ -489,6 +526,12 @@ function eliminarEnMemoria(tipo: TipoEliminable, id: string) {
     for (let i = lista.length - 1; i >= 0; i--) if (filtro(lista[i])) lista.splice(i, 1);
   };
   switch (tipo) {
+    case "dato_persona":
+      return quitar(ejemplo.datosPersona, (d) => d.id === id);
+    case "nota_persona":
+      return quitar(ejemplo.notasPersona, (n) => n.id === id);
+    case "ausencia":
+      return quitar(ejemplo.ausencias, (a) => a.id === id);
     case "tarea":
       return quitar(ejemplo.tareas, (t) => t.id === id);
     case "objetivo":
@@ -507,6 +550,9 @@ function eliminarEnMemoria(tipo: TipoEliminable, id: string) {
       return quitar(ejemplo.comentarios, (c) => c.id === id);
     case "persona":
       for (const p of ejemplo.proyectos) p.participanteIds = p.participanteIds.filter((x) => x !== id);
+      quitar(ejemplo.datosPersona, (d) => d.personaId === id);
+      quitar(ejemplo.notasPersona, (n) => n.personaId === id);
+      quitar(ejemplo.ausencias, (a) => a.personaId === id);
       return quitar(ejemplo.personas, (p) => p.id === id);
     case "cliente":
       return quitar(ejemplo.clientes, (c) => c.id === id);
@@ -530,6 +576,71 @@ export async function editarPerfil(id: string, c: Pick<Persona, "emoji" | "color
     if (r.error.message.includes("column")) throw new ErrorParaUsuario("Falta actualizar la base de datos: corré la migración 0003_avatar.sql en Supabase.");
     throw errorDeGuardado("guardar tu perfil", r.error);
   }
+}
+
+// ---------- Ficha de cada persona ----------
+// Van con la sesión de la persona: la base solo deja que cada uno cambie su propia ficha
+// y que solo el equipo BIORG escriba notas internas.
+
+type CambiosDato = Pick<DatoPersona, "tipo" | "etiqueta" | "valor" | "visibilidad">;
+
+export async function crearDatoPersona(personaId: string, c: CambiosDato): Promise<string> {
+  if (MODO_DEMO) {
+    const d: DatoPersona = { ...c, id: nuevoId("dp"), personaId, fecha: new Date().toISOString().slice(0, 10) };
+    ejemplo.datosPersona.push(d);
+    return d.id;
+  }
+  const sb = await supabaseUsuario();
+  const fila = chequear(
+    await sb
+      .from("persona_datos")
+      .insert({ persona_id: personaId, tipo: c.tipo, etiqueta: c.etiqueta, valor: c.valor, visibilidad: c.visibilidad })
+      .select("id")
+      .single<{ id: string }>(),
+    "el dato",
+  );
+  return String(fila.id);
+}
+
+export async function editarDatoPersona(id: string, c: CambiosDato) {
+  if (MODO_DEMO) return enMemoria(ejemplo.datosPersona, id, c);
+  const sb = await supabaseUsuario();
+  const r = chequear(
+    await sb
+      .from("persona_datos")
+      .update({ tipo: c.tipo, etiqueta: c.etiqueta, valor: c.valor, visibilidad: c.visibilidad })
+      .eq("id", id)
+      .select("id"),
+    "el dato",
+  );
+  if (!r?.length) throw new ErrorParaUsuario("Solo podés cambiar los datos de tu propia ficha");
+}
+
+export async function crearNotaPersona(d: Omit<NotaPersona, "id">) {
+  if (MODO_DEMO) {
+    ejemplo.notasPersona.push({ ...d, id: nuevoId("np") });
+    return;
+  }
+  const sb = await supabaseUsuario();
+  chequear(await sb.from("persona_notas").insert({ persona_id: d.personaId, autor_id: d.autorId, texto: d.texto }), "la nota");
+}
+
+export async function crearAusencia(d: Omit<Ausencia, "id">) {
+  if (MODO_DEMO) {
+    ejemplo.ausencias.push({ ...d, id: nuevoId("au") });
+    return;
+  }
+  const sb = await supabaseUsuario();
+  chequear(
+    await sb.from("persona_ausencias").insert({
+      persona_id: d.personaId,
+      desde: d.desde,
+      hasta: d.hasta,
+      motivo: d.motivo,
+      visibilidad: d.visibilidad,
+    }),
+    "la ausencia",
+  );
 }
 
 // ---------- Seguridad ----------
