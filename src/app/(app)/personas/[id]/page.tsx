@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ActivityIcon,
+  CheckIcon,
   BriefcaseBusinessIcon,
   CalendarOffIcon,
   ChevronRightIcon,
@@ -23,7 +24,15 @@ import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle }
 import { AvatarPersona, Encabezado, EstadoProyectoBadge, EstadoTareaBadge, VisibilidadBadge } from "@/components/comunes";
 import { IconoEnlace } from "@/components/bloques";
 import { BotonEliminar } from "@/components/edicion";
-import { BotonCopiar, DialogoAusencia, DialogoDatoPersona, FormNotaPersona } from "@/components/ficha-persona";
+import {
+  BotonCopiar,
+  DialogoAusencia,
+  DialogoCalendario,
+  DialogoDatoPersona,
+  DialogoHorario,
+  FormNotaPersona,
+} from "@/components/ficha-persona";
+import { leerHorario, textoHorario } from "@/lib/horario";
 import { BotonEmail, BotonReservar, BotonWhatsapp, enlaceWhatsapp, textoAusencia } from "@/components/contacto";
 import {
   agendaDe,
@@ -100,6 +109,9 @@ export default async function PersonaPage({ params }: PageProps<"/personas/[id]"
   const agenda = agendaDe(usuario, persona.id);
   const whatsapp = deTipo("whatsapp")[0]?.valor;
   const ausencias = getAusencias(usuario, persona.id);
+  const datoHorario = deTipo("horario")[0];
+  const horario = leerHorario(datoHorario?.valor);
+  const calendarios = deTipo("calendario"); // solo llegan en la ficha propia
   const ausenciaActual = ausencias.find((a) => a.desde <= hoy);
   const verNotas = puedeVerNotas(usuario, persona);
   const notas = verNotas ? getNotasPersona(usuario, persona.id) : [];
@@ -429,36 +441,76 @@ export default async function PersonaPage({ params }: PageProps<"/personas/[id]"
             </Card>
           )}
 
-          {(ausencias.length > 0 || propia) && (
+          {(ausencias.length > 0 || horario || propia) && (
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <CalendarOffIcon className="size-4 text-brand-teal" /> Disponibilidad
+                  <CalendarClockIcon className="size-4 text-brand-teal" /> Disponibilidad
                 </CardTitle>
-                {propia && (
-                  <CardAction>
-                    <DialogoAusencia esBiorg={usuarioBiorg} />
-                  </CardAction>
-                )}
               </CardHeader>
-              <CardContent>
-                {ausencias.length === 0 ? (
-                  <p className="text-sm text-muted-foreground">Cargá tus vacaciones o licencias para que el equipo lo sepa.</p>
-                ) : (
-                  <ul className="space-y-2">
-                    {ausencias.map((a) => (
-                      <li key={a.id} className="flex items-center gap-2 text-sm">
-                        <span className={cn("min-w-0 flex-1", a.desde <= hoy && "font-medium text-violet-800 dark:text-violet-200")}>
-                          {fecha(a.desde, true)}
-                          {a.hasta !== a.desde && ` → ${fecha(a.hasta, true)}`}
-                          {a.motivo && <span className="text-muted-foreground"> · {a.motivo}</span>}
-                        </span>
-                        <VisibilidadBadge visibilidad={a.visibilidad} />
-                        {propia && <BotonEliminar tipo="ausencia" id={a.id} nombre="esta ausencia" />}
-                      </li>
-                    ))}
-                  </ul>
+              <CardContent className="space-y-5">
+                <section>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground uppercase">Horario de reuniones</h3>
+                    {propia && <DialogoHorario horario={horario} />}
+                  </div>
+                  <p className="text-sm">
+                    {horario ? textoHorario(horario) : propia ? "Todavía no lo cargaste. Mientras tanto se usa lunes a viernes, de 9 a 18 h." : "No lo cargó."}
+                  </p>
+                </section>
+
+                {propia && (
+                  <section>
+                    <div className="mb-1 flex items-center justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-muted-foreground uppercase">Calendarios conectados</h3>
+                      <DialogoCalendario />
+                    </div>
+                    {calendarios.length === 0 ? (
+                      <p className="text-sm text-muted-foreground">
+                        Conectá tu calendario para que, al buscar horario para una reunión, se tenga en cuenta cuándo estás ocupado.
+                      </p>
+                    ) : (
+                      <ul className="space-y-1.5">
+                        {calendarios.map((c) => (
+                          <li key={c.id} className="flex items-center gap-2 text-sm">
+                            <CheckIcon className="size-4 shrink-0 text-brand-teal" />
+                            <span className="min-w-0 flex-1 truncate" title={c.valor}>
+                              {c.etiqueta || "Calendario"}
+                            </span>
+                            <BotonEliminar tipo="dato_persona" id={c.id} nombre={`el calendario "${c.etiqueta || "Calendario"}"`} advertencia="Se desconecta de la plataforma; tu calendario no se toca." />
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    <p className="mt-2 text-xs text-muted-foreground">
+                      <LockIcon className="inline size-3" aria-hidden /> Solo vos ves esta lista. Los demás solo ven si estás libre u ocupado al buscar horario.
+                    </p>
+                  </section>
                 )}
+
+                <section>
+                  <div className="mb-1 flex items-center justify-between gap-2">
+                    <h3 className="text-xs font-semibold text-muted-foreground uppercase">Ausencias</h3>
+                    {propia && <DialogoAusencia esBiorg={usuarioBiorg} />}
+                  </div>
+                  {ausencias.length === 0 ? (
+                    <p className="text-sm text-muted-foreground">{propia ? "Cargá tus vacaciones o licencias para que el equipo lo sepa." : "Sin ausencias próximas."}</p>
+                  ) : (
+                    <ul className="space-y-2">
+                      {ausencias.map((a) => (
+                        <li key={a.id} className="flex items-center gap-2 text-sm">
+                          <span className={cn("min-w-0 flex-1", a.desde <= hoy && "font-medium text-violet-800 dark:text-violet-200")}>
+                            {fecha(a.desde, true)}
+                            {a.hasta !== a.desde && ` → ${fecha(a.hasta, true)}`}
+                            {a.motivo && <span className="text-muted-foreground"> · {a.motivo}</span>}
+                          </span>
+                          <VisibilidadBadge visibilidad={a.visibilidad} />
+                          {propia && <BotonEliminar tipo="ausencia" id={a.id} nombre="esta ausencia" />}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </section>
               </CardContent>
             </Card>
           )}

@@ -37,6 +37,8 @@ import {
   puedeEditarProyecto,
 } from "@/lib/datos";
 import { mensajeDeError } from "@/lib/errores";
+import { buscarHorario, hoyArgentina } from "@/lib/disponibilidad";
+import { fechaLocal, horaLocal, textoHorario } from "@/lib/horario";
 import { estaVencida, hoyISO, progreso } from "@/lib/formato";
 import {
   CATEGORIA_ARCHIVO_LABEL,
@@ -310,6 +312,51 @@ export function registrarHerramientas(server: McpServer, base: string) {
             },
             ausencias: getAusencias(u, x.id).map((a) => ({ desde: a.desde, hasta: a.hasta, motivo: a.motivo })),
             notasInternas: getNotasPersona(u, x.id).map((n) => ({ autor: nombreDe(n.autorId), fecha: n.fecha, texto: n.texto })),
+          });
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "buscar_horario",
+    {
+      title: "Buscar horario para una reunión",
+      description:
+        "Busca los huecos en que todas las personas elegidas de un proyecto están libres, según sus calendarios conectados (solo disponible/ocupado), su horario de reuniones y sus ausencias. Devuelve también los huecos en que falta una sola persona. Horario de Argentina. Para registrar la reunión elegida, usá registrar_reunion.",
+      inputSchema: {
+        proyectoId: z.string(),
+        personaIds: z.array(z.string()).optional().describe("Ids de las personas del equipo (salen de ver_proyecto). Si no se indica: todo el equipo."),
+        duracionMinutos: z.number().int().min(15).max(240).optional().describe("Por defecto: 60."),
+        dias: z.number().int().min(1).max(28).optional().describe("Cuántos días revisar desde la fecha de inicio. Por defecto: 14."),
+        desde: fecha.optional().describe("Fecha desde la que buscar. Por defecto: hoy."),
+      },
+      annotations: soloLectura,
+    },
+    ({ proyectoId, personaIds, duracionMinutos = 60, dias = 14, desde }) =>
+      intentar(() =>
+        leer(async () => {
+          const p = await getProyecto(proyectoId);
+          if (!p) return falla("Proyecto no encontrado o sin permiso para verlo.");
+          const equipo = getEquipo(p);
+          const personas = personaIds?.length ? equipo.filter((x) => personaIds.includes(x.id)) : equipo;
+          if (personas.length < 2) return falla("Elegí al menos dos personas del equipo del proyecto.");
+          const hoy = hoyArgentina();
+          const inicio = desde && desde > hoy ? desde : hoy;
+          const r = await buscarHorario(personas, inicio, dias, duracionMinutos);
+          const ventana = (v: { desde: number; hasta: number }) => ({ fecha: fechaLocal(v.desde), desde: horaLocal(v.desde), hasta: horaLocal(v.hasta) });
+          return respuesta({
+            zonaHoraria: "America/Argentina/Buenos_Aires",
+            duracionMinutos,
+            personas: r.personas.map((x) => ({
+              nombre: x.nombre,
+              horario: textoHorario(x.horario) + (x.horarioPorDefecto ? " (no lo cargó; se usa el de por defecto)" : ""),
+              calendariosConectados: x.calendarios,
+              calendariosConError: x.errores.map((e) => e.etiqueta),
+              diasAusente: x.diasAusente,
+            })),
+            todosLibres: r.ventanas.map(ventana),
+            faltaUnaPersona: r.casi.slice(0, 40).map((v) => ({ ...ventana(v), falta: r.personas.find((x) => x.id === v.faltaId)?.nombre })),
+            enlace: `${base}/buscar-horario?proyecto=${p.id}`,
           });
         }),
       ),

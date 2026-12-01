@@ -126,6 +126,9 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 - [x] Página **Equipo BIORG** abierta a todos los consultores, con proyectos activos, tareas abiertas y vencidas de cada uno.
 - [x] **Ausencias** (vacaciones, licencias) en la ficha, en los equipos de proyecto y en el calendario.
 - [x] **Rol en el proyecto** de cada integrante del equipo (opcional) y botón **Reservar reunión** donde aparece la persona.
+- [x] **Buscar horario**: cada persona conecta sus calendarios (solo disponible/ocupado, varios por persona) y su
+      horario de reuniones; la app muestra los huecos en que todos están libres (o falta uno) y arma la invitación
+      de Google Calendar. También como herramienta de Claude (`buscar_horario`).
 
 ### Etapa 2 — Más herramientas EOS
 

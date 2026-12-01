@@ -49,6 +49,13 @@ Ante dudas, consultar `node_modules/next/dist/docs/`.
   lo "interno" ahí lo ven BIORG y la propia persona. `persona_notas`: solo BIORG, y nunca las notas sobre uno mismo.
   "Quién ve a quién" vive en `privado.puede_ver_persona` (y en `puedeVerPersona` de `datos.ts`).
   Las tablas nuevas se leen como opcionales en `lectura.ts` (si falta la migración, la app sigue andando).
+- Buscar horario (migración 0007, `src/lib/disponibilidad.ts`, página `/buscar-horario`): datos `calendario`
+  (dirección iCal de solo disponible/ocupado; varios por persona; **solo los ve su dueño**, ni el admin) y `horario`
+  (JSON `{"dias":[…],"desde":"HH:MM","hasta":"HH:MM"}`, uno por persona). Para calcular huecos el servidor lee
+  calendarios, horarios y ausencias con la clave secreta, **después** de validar que quien busca ve a esas personas
+  (equipo de un proyecto visible), y nunca devuelve direcciones ni detalles. Solo se descargan calendarios de
+  Google, Outlook o iCloud (`normalizarCalendario` en `src/lib/horario.ts`). Hora de Argentina fija (UTC−3).
+  En modo demo no se descargan calendarios: se generan ocupados de ejemplo.
 - Los enlaces de acceso de alguien que ya entró alguna vez (y cambiarle el email) solo los genera el admin.
   Las acciones sensibles quedan en la tabla `auditoria` (`E.registrarAuditoria`).
 - Errores: solo se muestra el texto de `ErrorParaUsuario` (`src/lib/errores.ts`) o los `raise exception` de la base;
@@ -90,7 +97,7 @@ npm run build
 
 ## Próximo paso pendiente
 
-- Correr `supabase/migrations/0006_arreglo_editar_reuniones.sql` en el SQL Editor de Supabase (editar reuniones fallaba).
+- Correr `supabase/migrations/0007_buscar_horario.sql` en el SQL Editor de Supabase (buscar horario).
 - Probar la conexión real desde Claude contra Production (requiere activar el OAuth Server en Supabase).
 - Posibles herramientas siguientes: editar la ficha propia y cargar ausencias, editar actas de reuniones, completar el análisis de issues (5 porqués),
   comentar, y eliminar (con confirmación).

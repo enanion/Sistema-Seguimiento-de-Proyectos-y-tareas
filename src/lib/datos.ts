@@ -500,8 +500,10 @@ export async function getPersonaVisible(id: string): Promise<Persona | undefined
 }
 
 /** Datos de la ficha: los ve la propia persona; el resto, si la puede ver y (si es interno) si es de BIORG. */
-function verDatoPersona(u: Persona, d: { personaId: string; visibilidad: Visibilidad }): boolean {
+function verDatoPersona(u: Persona, d: { personaId: string; visibilidad: Visibilidad; tipo?: DatoPersona["tipo"] }): boolean {
   if (d.personaId === u.id) return true;
+  // Las direcciones de los calendarios conectados solo las ve su dueño.
+  if (d.tipo === "calendario") return false;
   const p = getPersona(d.personaId);
   return !!p && puedeVerPersona(u, p) && puedeVerVisibilidad(u, d.visibilidad);
 }
