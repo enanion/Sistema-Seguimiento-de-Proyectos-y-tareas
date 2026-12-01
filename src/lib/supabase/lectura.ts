@@ -7,10 +7,13 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Tablas } from "../datos";
 import type {
   Archivo,
+  Ausencia,
   Cliente,
   Comentario,
+  DatoPersona,
   Evento,
   Issue,
+  NotaPersona,
   Objetivo,
   Persona,
   Proyecto,
@@ -29,12 +32,26 @@ const ORDEN: Record<string, string[]> = {
   evento_participantes: ["evento_id", "persona_id"],
 };
 
+// Tablas que agrega una migración nueva: si todavía no se corrió, la app sigue andando sin esos datos.
+const NUEVAS: Record<string, string> = {
+  persona_datos: "0005_fichas_personas.sql",
+  persona_notas: "0005_fichas_personas.sql",
+  persona_ausencias: "0005_fichas_personas.sql",
+};
+
+/** ¿El error es porque la tabla no existe? (42P01 en Postgres, PGRST205 en la API de Supabase) */
+const faltaTabla = (e: { code?: string }) => e.code === "42P01" || e.code === "PGRST205";
+
 async function todas(sb: SupabaseClient, tabla: string): Promise<Fila[]> {
   const filas: Fila[] = [];
   for (let desde = 0; ; desde += PAGINA) {
     let q = sb.from(tabla).select("*");
     for (const col of ORDEN[tabla] ?? ["id"]) q = q.order(col);
     const { data, error } = await q.range(desde, desde + PAGINA - 1);
+    if (error && NUEVAS[tabla] && faltaTabla(error)) {
+      console.warn(`Falta la tabla "${tabla}": corré la migración ${NUEVAS[tabla]} en Supabase.`);
+      return [];
+    }
     if (error) throw new Error(`No se pudo leer "${tabla}": ${error.message}`);
     filas.push(...((data ?? []) as Fila[]));
     if (!data || data.length < PAGINA) return filas;
@@ -51,24 +68,47 @@ function agrupar(filas: Fila[], clave: string, valor: string): Map<string, strin
 }
 
 export async function cargarTablas(sb: SupabaseClient): Promise<Tablas> {
-  const [personas, clientes, proyectos, equipo, objetivos, tareas, eventos, asistentes, issues, archivos, comentarios] =
-    await Promise.all(
-      [
-        "personas",
-        "clientes",
-        "proyectos",
-        "proyecto_participantes",
-        "objetivos",
-        "tareas",
-        "eventos",
-        "evento_participantes",
-        "issues",
-        "archivos",
-        "comentarios",
-      ].map((t) => todas(sb, t)),
-    );
+  const [
+    personas,
+    clientes,
+    proyectos,
+    equipo,
+    objetivos,
+    tareas,
+    eventos,
+    asistentes,
+    issues,
+    archivos,
+    comentarios,
+    datosPersona,
+    notasPersona,
+    ausencias,
+  ] = await Promise.all(
+    [
+      "personas",
+      "clientes",
+      "proyectos",
+      "proyecto_participantes",
+      "objetivos",
+      "tareas",
+      "eventos",
+      "evento_participantes",
+      "issues",
+      "archivos",
+      "comentarios",
+      "persona_datos",
+      "persona_notas",
+      "persona_ausencias",
+    ].map((t) => todas(sb, t)),
+  );
 
   const equipoDe = agrupar(equipo, "proyecto_id", "persona_id");
+  const rolesDe = new Map<string, Record<string, string>>();
+  for (const f of equipo) {
+    if (!f.rol_en_proyecto) continue;
+    const pr = txt(f.proyecto_id);
+    rolesDe.set(pr, { ...rolesDe.get(pr), [txt(f.persona_id)]: txt(f.rol_en_proyecto) });
+  }
   const asistentesDe = agrupar(asistentes, "evento_id", "persona_id");
 
   return {
@@ -96,6 +136,7 @@ export async function cargarTablas(sb: SupabaseClient): Promise<Tablas> {
         fechaFin: txt(f.fecha_fin),
         responsableId: txt(f.responsable_id),
         participanteIds: equipoDe.get(txt(f.id)) ?? [],
+        rolesEquipo: rolesDe.get(txt(f.id)) ?? {},
       }),
     ),
     objetivos: objetivos.map(
@@ -184,6 +225,36 @@ export async function cargarTablas(sb: SupabaseClient): Promise<Tablas> {
         texto: txt(f.texto),
         fecha: txt(f.creado_en),
         visibilidad: f.visibilidad as Comentario["visibilidad"],
+      }),
+    ),
+    datosPersona: datosPersona.map(
+      (f): DatoPersona => ({
+        id: txt(f.id),
+        personaId: txt(f.persona_id),
+        tipo: f.tipo as DatoPersona["tipo"],
+        etiqueta: txt(f.etiqueta),
+        valor: txt(f.valor),
+        visibilidad: f.visibilidad as DatoPersona["visibilidad"],
+        fecha: txt(f.creado_en).slice(0, 10),
+      }),
+    ),
+    notasPersona: notasPersona.map(
+      (f): NotaPersona => ({
+        id: txt(f.id),
+        personaId: txt(f.persona_id),
+        autorId: txt(f.autor_id),
+        texto: txt(f.texto),
+        fecha: txt(f.creado_en),
+      }),
+    ),
+    ausencias: ausencias.map(
+      (f): Ausencia => ({
+        id: txt(f.id),
+        personaId: txt(f.persona_id),
+        desde: txt(f.desde),
+        hasta: txt(f.hasta),
+        motivo: txt(f.motivo),
+        visibilidad: f.visibilidad as Ausencia["visibilidad"],
       }),
     ),
   };

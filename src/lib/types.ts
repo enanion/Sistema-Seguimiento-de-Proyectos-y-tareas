@@ -55,6 +55,8 @@ export type Proyecto = {
   responsableId: string;
   /** Equipo del proyecto: personas de BIORG y del cliente que participan. */
   participanteIds: string[];
+  /** Rol de cada integrante en este proyecto (opcional), por id de persona. Ej.: "Consultor líder". */
+  rolesEquipo?: Record<string, string>;
 };
 
 /**
@@ -249,5 +251,78 @@ export type Comentario = {
   autorId: string;
   texto: string;
   fecha: string;
+  visibilidad: Visibilidad;
+};
+
+// ---------- Ficha de cada persona ----------
+
+/** Datos que cada persona carga en su ficha. Solo los edita la propia persona. */
+export type TipoDatoPersona =
+  | "presentacion"
+  | "agenda"
+  | "linkedin"
+  | "whatsapp"
+  | "telefono"
+  | "web"
+  | "facturacion"
+  | "documento"
+  | "otro";
+
+export const TIPO_DATO_LABEL: Record<TipoDatoPersona, string> = {
+  presentacion: "Sobre mí",
+  agenda: "Agenda para reservar reuniones",
+  linkedin: "LinkedIn",
+  whatsapp: "WhatsApp",
+  telefono: "Teléfono",
+  web: "Sitio web",
+  facturacion: "Datos para facturar",
+  documento: "Documento",
+  otro: "Otro dato",
+};
+
+/** Ayuda que se muestra al cargar cada tipo de dato. */
+export const TIPO_DATO_AYUDA: Record<TipoDatoPersona, string> = {
+  presentacion: "Unas líneas sobre vos: qué hacés, en qué te especializás.",
+  agenda: "Tu enlace de Calendly, Google Calendar u otro para que te reserven una videollamada.",
+  linkedin: "La dirección de tu perfil, por ejemplo https://www.linkedin.com/in/tu-nombre",
+  whatsapp: "Con código de país y de área, por ejemplo +54 9 341 555 1234",
+  telefono: "Con código de área.",
+  web: "La dirección completa, que empiece con https://",
+  facturacion: "Razón social, CUIT, condición frente al IVA, CBU o alias… lo que necesiten para pagarte o facturarte.",
+  documento: "El enlace a un documento en Drive (CV, constancia de CUIT, presentación…).",
+  otro: "Cualquier otro dato útil.",
+};
+
+/** Tipos cuyo valor es un enlace (https). */
+export const TIPOS_DATO_ENLACE: TipoDatoPersona[] = ["agenda", "linkedin", "web", "documento"];
+
+export type DatoPersona = {
+  id: string;
+  personaId: string;
+  tipo: TipoDatoPersona;
+  /** Nombre para mostrar (por ejemplo, el nombre del documento). Puede quedar vacío. */
+  etiqueta: string;
+  valor: string;
+  /** Interno: solo lo ve el equipo BIORG (y la propia persona). */
+  visibilidad: Visibilidad;
+  fecha: string;
+};
+
+/** Nota interna del equipo BIORG sobre una persona. Nunca la ve la gente del cliente ni la propia persona. */
+export type NotaPersona = {
+  id: string;
+  personaId: string;
+  autorId: string;
+  texto: string;
+  fecha: string;
+};
+
+/** Período en que la persona no está disponible (vacaciones, licencia, viaje). */
+export type Ausencia = {
+  id: string;
+  personaId: string;
+  desde: string;
+  hasta: string;
+  motivo: string;
   visibilidad: Visibilidad;
 };

@@ -38,7 +38,10 @@ import {
   DialogoAgregarEnlace,
   type OpcionPersona,
 } from "@/components/formularios";
+import { AvisoAusencia, BotonReservar, EnlacePersona } from "@/components/contacto";
 import {
+  agendaDe,
+  ausenciaCercana,
   filtrarTareas,
   getArchivos,
   getClienteSinControl,
@@ -61,6 +64,7 @@ import {
   ROL_LABEL,
   TIPO_EVENTO_LABEL,
   esBiorg,
+  type Ausencia,
   type CategoriaArchivo,
   type Evento,
   type Persona,
@@ -156,7 +160,9 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
             <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
               <UserIcon className="size-3" /> Responsable
             </p>
-            <p className="text-sm font-medium">{nombreDe(proyecto.responsableId)}</p>
+            <p className="text-sm font-medium">
+              <EnlacePersona id={proyecto.responsableId} nombre={nombreDe(proyecto.responsableId)} />
+            </p>
           </div>
           <div>
             <p className="mb-1 flex items-center gap-1 text-xs text-muted-foreground">
@@ -425,7 +431,13 @@ export default async function ProyectoPage({ params, searchParams }: PageProps<"
                 <CardContent>
                   <ul className="space-y-3">
                     {g.lista.map((p) => (
-                      <PersonaFila key={p.id} persona={p} />
+                      <PersonaFila
+                        key={p.id}
+                        persona={p}
+                        rol={proyecto.rolesEquipo?.[p.id] ?? (p.id === proyecto.responsableId ? "Responsable del proyecto" : undefined)}
+                        agenda={p.id !== usuario.id ? agendaDe(usuario, p.id) : undefined}
+                        ausencia={ausenciaCercana(usuario, p.id)}
+                      />
                     ))}
                   </ul>
                 </CardContent>
@@ -453,16 +465,19 @@ function PasoIssue({ hecho, texto }: { hecho: boolean; texto: string }) {
   );
 }
 
-function PersonaFila({ persona }: { persona: Persona }) {
+function PersonaFila({ persona, rol, agenda, ausencia }: { persona: Persona; rol?: string; agenda?: string; ausencia?: Ausencia }) {
   return (
     <li className="flex items-center gap-3">
       <AvatarPersona nombre={persona.nombre} emoji={persona.emoji} color={persona.color} className="size-9" />
-      <div className="min-w-0">
-        <p className="truncate font-medium">{persona.nombre}</p>
-        <p className="truncate text-xs text-muted-foreground">
-          {persona.puesto} · {ROL_LABEL[persona.rol]}
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium">
+          <EnlacePersona id={persona.id} nombre={persona.nombre} />
+          {rol && <span className="ml-2 text-xs font-normal text-brand-teal-dark">{rol}</span>}
         </p>
+        <p className="truncate text-xs text-muted-foreground">{[persona.puesto, ROL_LABEL[persona.rol]].filter(Boolean).join(" · ")}</p>
+        {ausencia && <AvisoAusencia ausencia={ausencia} hoy={hoyISO()} />}
       </div>
+      {agenda && <BotonReservar url={agenda} nombre={persona.nombre} compacto />}
     </li>
   );
 }

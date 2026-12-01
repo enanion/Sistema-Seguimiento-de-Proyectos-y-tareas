@@ -5,7 +5,9 @@ import { TarjetaProyecto } from "@/components/tarjeta-proyecto";
 import { DialogoNuevaPersona, DialogoProyecto } from "@/components/formularios-admin";
 import { BotonEnlaceAcceso } from "@/components/enlace-acceso";
 import { BotonEliminar, EditarCliente, EditarPersona } from "@/components/edicion";
+import { BotonReservar, EnlacePersona } from "@/components/contacto";
 import {
+  agendaDe,
   getCliente,
   getPersonas,
   getProyectosVisibles,
@@ -21,19 +23,32 @@ export async function generateMetadata({ params }: PageProps<"/clientes/[id]">) 
   return { title: c?.nombre ?? "Cliente" };
 }
 
-function FilaPersona({ persona, mostrarEmail, usuarioId }: { persona: Persona; mostrarEmail: boolean; usuarioId: string }) {
+function FilaPersona({
+  persona,
+  mostrarEmail,
+  usuarioId,
+  agenda,
+}: {
+  persona: Persona;
+  mostrarEmail: boolean;
+  usuarioId: string;
+  agenda?: string;
+}) {
   return (
     <li className="flex items-center gap-3">
       <AvatarPersona nombre={persona.nombre} emoji={persona.emoji} color={persona.color} className="size-8" />
-      <div className="min-w-0">
-        <p className="truncate text-sm font-medium">{persona.nombre}</p>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">
+          <EnlacePersona id={persona.id} nombre={persona.nombre} />
+        </p>
         <p className="truncate text-xs text-muted-foreground">
           {[persona.puesto, ROL_LABEL[persona.rol]].filter(Boolean).join(" · ")}
         </p>
         {mostrarEmail && <p className="truncate text-xs text-muted-foreground">{persona.email}</p>}
       </div>
+      {agenda && <BotonReservar url={agenda} nombre={persona.nombre} compacto />}
       {mostrarEmail && (
-        <div className="ml-auto flex shrink-0">
+        <div className="flex shrink-0">
           <BotonEnlaceAcceso personaId={persona.id} nombre={persona.nombre} />
           <EditarPersona persona={persona} esUnoMismo={persona.id === usuarioId} />
           {persona.id !== usuarioId && (
@@ -137,7 +152,13 @@ export default async function ClientePage({ params }: PageProps<"/clientes/[id]"
               <CardContent>
                 <ul className="space-y-3">
                   {consultores.map((p) => (
-                    <FilaPersona key={p.id} persona={p} mostrarEmail={false} usuarioId={usuario.id} />
+                    <FilaPersona
+                      key={p.id}
+                      persona={p}
+                      mostrarEmail={false}
+                      usuarioId={usuario.id}
+                      agenda={p.id !== usuario.id ? agendaDe(usuario, p.id) : undefined}
+                    />
                   ))}
                 </ul>
               </CardContent>

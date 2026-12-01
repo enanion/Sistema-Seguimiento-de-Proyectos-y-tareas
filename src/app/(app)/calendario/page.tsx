@@ -27,12 +27,14 @@ const ESTILO: Record<ItemCalendario["clase"], string> = {
   evento: "border-l-brand-teal bg-accent text-brand-navy dark:text-foreground",
   objetivo: "border-l-amber-500 bg-amber-50 text-amber-900 dark:bg-amber-950 dark:text-amber-100",
   tarea: "border-l-brand-navy/60 bg-muted text-foreground",
+  ausencia: "border-l-violet-500 bg-violet-50 text-violet-900 dark:bg-violet-950 dark:text-violet-100",
 };
 
 const ETIQUETA: Record<ItemCalendario["clase"], string> = {
   evento: "Reunión / visita",
   objetivo: "Vence objetivo",
   tarea: "Vence tarea",
+  ausencia: "No disponible",
 };
 
 function Chip({ item, compacto }: { item: ItemCalendario; compacto?: boolean }) {
@@ -98,7 +100,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
 
   return (
     <>
-      <Encabezado antetitulo="Calendario" titulo="Calendario" bajada="Reuniones, visitas y vencimientos de tareas y objetivos." />
+      <Encabezado antetitulo="Calendario" titulo="Calendario" bajada="Reuniones, visitas, vencimientos de tareas y objetivos, y ausencias del equipo." />
 
       <div className="mb-4 flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex items-center gap-2">
@@ -126,6 +128,7 @@ export default async function CalendarioPage({ searchParams }: PageProps<"/calen
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-brand-teal" /> Reunión / visita</span>
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-amber-500" /> Vence objetivo</span>
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-brand-navy/60" /> Vence tarea</span>
+        <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-violet-500" /> No disponible</span>
         <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-red-600" /> Vencido</span>
       </div>
 

@@ -11,8 +11,16 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import * as A from "@/app/acciones";
 import {
+  cargaDeTrabajo,
   conDatos,
   filtrarTareas,
+  getAusencias,
+  getDatosPersona,
+  getNotasPersona,
+  getPersonaVisible,
+  getProyectosDePersona,
+  getProyectoSinControl,
+  puedeVerProyecto,
   getArchivos,
   getClienteSinControl,
   getEquipo,
@@ -37,6 +45,7 @@ import {
   ESTADO_TAREA_LABEL,
   ORIGEN_PROBLEMA_LABEL,
   ROL_LABEL,
+  TIPO_DATO_LABEL,
   TIPO_EVENTO_LABEL,
   esBiorg,
   type Persona,
@@ -207,7 +216,7 @@ export function registrarHerramientas(server: McpServer, base: string) {
             avance: `${progreso(tareas)}%`,
             puedoEditar: puedeEditarProyecto(u, p),
             enlace: `${base}/proyectos/${p.id}`,
-            equipo: getEquipo(p).map(persona),
+            equipo: getEquipo(p).map((x) => ({ ...persona(x), rolEnProyecto: p.rolesEquipo?.[x.id] })),
             objetivos: getObjetivos(p.id).map((o) => ({
               id: o.id,
               titulo: o.titulo,
@@ -250,6 +259,57 @@ export function registrarHerramientas(server: McpServer, base: string) {
               agregadoPor: nombreDe(a.subidoPorId),
               fecha: a.fecha,
             })),
+          });
+        }),
+      ),
+  );
+
+  server.registerTool(
+    "ver_persona",
+    {
+      title: "Ver la ficha de una persona",
+      description:
+        "Muestra la ficha de una persona: sus datos de contacto, enlace para reservar una reunión, datos para facturar y documentos (los que la persona puede ver), en qué proyectos participa, sus tareas abiertas, sus ausencias y, para el equipo BIORG, las notas internas sobre ella. Los ids salen del equipo en ver_proyecto.",
+      inputSchema: { personaId: z.string().describe("Id de la persona (sale del equipo en ver_proyecto, o de quien_soy).") },
+      annotations: soloLectura,
+    },
+    ({ personaId }) =>
+      intentar(() =>
+        leer(async () => {
+          const u = await getUsuarioActual();
+          const x = await getPersonaVisible(personaId);
+          if (!x) return falla("Persona no encontrada o sin permiso para verla.");
+          const carga = cargaDeTrabajo(u, x.id);
+          return respuesta({
+            ...persona(x),
+            email: x.email,
+            cliente: x.clienteId ? getClienteSinControl(x.clienteId)?.nombre : undefined,
+            enlace: `${base}/personas/${x.id}`,
+            datos: getDatosPersona(u, x.id).map((d) => ({
+              tipo: TIPO_DATO_LABEL[d.tipo],
+              aclaracion: d.etiqueta || undefined,
+              valor: d.valor,
+              visibilidad: d.visibilidad,
+            })),
+            proyectos: getProyectosDePersona(x.id)
+              .filter((p) => puedeVerProyecto(u, p))
+              .map((p) => ({
+                id: p.id,
+                nombre: p.nombre,
+                cliente: getClienteSinControl(p.clienteId)?.nombre,
+                estado: ESTADO_PROYECTO_LABEL[p.estado],
+                rolEnProyecto: p.rolesEquipo?.[x.id],
+                esResponsable: p.responsableId === x.id,
+              })),
+            cargaDeTrabajo: {
+              pendientes: carga.pendientes,
+              enCurso: carga.enCurso,
+              vencidas: carga.vencidas,
+              hechas: carga.hechas,
+              tareasAbiertas: carga.abiertas.map((t) => ({ ...tareaResumen(t, base), proyecto: getProyectoSinControl(t.proyectoId)?.nombre })),
+            },
+            ausencias: getAusencias(u, x.id).map((a) => ({ desde: a.desde, hasta: a.hasta, motivo: a.motivo })),
+            notasInternas: getNotasPersona(u, x.id).map((n) => ({ autor: nombreDe(n.autorId), fecha: n.fecha, texto: n.texto })),
           });
         }),
       ),

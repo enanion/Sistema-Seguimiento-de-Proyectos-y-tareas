@@ -119,6 +119,13 @@ Supabase y Vercel tienen plan gratuito, suficiente para el alcance inicial.
 - [x] Página **Equipo BIORG** para el administrador.
 - [x] **Editar y eliminar** personas, clientes, proyectos, objetivos, tareas, reuniones, documentos, issues y comentarios (con confirmación).
 - [x] Publicación en Vercel.
+- [x] **Ficha de cada persona** (`/personas/<id>`): presentación, contacto (LinkedIn, WhatsApp, agenda para
+      reservar reuniones), datos para facturar y documentos, cada dato visible para todos o solo para BIORG.
+      Solo la edita su dueño. Muestra sus proyectos (con su rol en cada uno), su carga de trabajo, su
+      actividad reciente y sus ausencias. El equipo BIORG puede dejar **notas internas** sobre cada persona.
+- [x] Página **Equipo BIORG** abierta a todos los consultores, con proyectos activos, tareas abiertas y vencidas de cada uno.
+- [x] **Ausencias** (vacaciones, licencias) en la ficha, en los equipos de proyecto y en el calendario.
+- [x] **Rol en el proyecto** de cada integrante del equipo (opcional) y botón **Reservar reunión** donde aparece la persona.
 
 ### Etapa 2 — Más herramientas EOS
 
