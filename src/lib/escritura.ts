@@ -31,8 +31,12 @@ const nuevoId = (prefijo: string) => `${prefijo}-${crypto.randomUUID().slice(0, 
 
 type ErrorBase = { message: string; code?: string };
 
-/** ¿Falta una tabla o columna? Pasa si todavía no se corrió en Supabase una migración nueva. */
-const faltaEsquema = (e: ErrorBase) => ["42P01", "42703", "PGRST204", "PGRST205"].includes(e.code ?? "");
+/**
+ * ¿La API de Supabase no conoce la tabla o columna que se quiere guardar? Pasa si todavía no se corrió
+ * una migración nueva. (No se usan los códigos de Postgres: esos también aparecen por errores dentro de
+ * un control de la base, y el aviso de "falta la migración" sería engañoso.)
+ */
+const faltaEsquema = (e: ErrorBase) => e.code === "PGRST204" || e.code === "PGRST205";
 const FALTA_MIGRACION = "Falta actualizar la base de datos: corré en Supabase la migración 0005_fichas_personas.sql.";
 
 function chequear<T>(r: { data: T | null; error: ErrorBase | null }, que: string): T {
